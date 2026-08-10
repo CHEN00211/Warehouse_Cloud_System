@@ -1988,7 +1988,10 @@ if is_tab2_active:
                             short_col: calc_shortage,    
                             lot_col: c_lot,
                             exp_col: c_exp,
-                            status_col: item_status
+                            status_col: item_status,
+                            "expected_cases": v.get("expected_cases", 0),
+                            "pcs_per_case": v.get("pcs_per_case", 1),
+                            "actual_cases": v.get("actual_cases", 0)
                         })
 
             except Exception as e:
