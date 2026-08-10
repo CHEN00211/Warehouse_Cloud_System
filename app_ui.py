@@ -1268,8 +1268,11 @@ if is_tab2_active:
                 if clean_target_jan:
                     # 1. ⚡ 實時向最新的雲端大表（Google Sheet）核對當前單據的最新點收現狀
                     try:
+                        cloud_values = manifest_sheet.get_all_values()
+                        st.session_state["cloud_manifest_cache"] = cloud_values
+                    except Exception as api_limit_err:
                         cloud_values = st.session_state.get("cloud_manifest_cache", [])
-                        header_cols = ["order_no", "vendor", "expected_delive", "operator", "jan_code", "name_ja", "lot_no", "expiry", "expected_count", "actual_count", "expected_cases", "pcs_per_case", "actual_cases", "status", "archived_order"]
+                    header_cols = ["order_no", "vendor", "expected_delive", "operator", "jan_code", "name_ja", "lot_no", "expiry", "expected_count", "actual_count", "expected_cases", "pcs_per_case", "actual_cases", "status", "archived_order"]
                         
                         cloud_item = None
                         is_already_verified_on_cloud = False
@@ -2098,7 +2101,10 @@ if is_tab2_active:
                             archive_sheet.append_rows(rows_to_archive, value_input_option="RAW")
 
                         # 🎯 4. 全量智慧過濾盾：把別人的單據留下來，把當前單據直接過濾掉，1次搞定不敲API！
+                        st.session_state["cloud_manifest_cache"] = [] 
+                        st.session_state["need_refresh_cloud_cache"] = True
                         all_manifest_values = manifest_sheet.get_all_values()
+                        st.session_state["cloud_manifest_cache"] = all_manifest_values
                         if all_manifest_values:
                             header_row = all_manifest_values[0] # 保留黃色標題列
                             # 秘密過濾：只留下「不是目前這張單號」的所有雲端歷史數據
