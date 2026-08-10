@@ -1902,7 +1902,10 @@ if is_tab2_active:
                     short_col: calc_shortage,    
                     lot_col: v.get("lot_no", ""), # 🌟 成功從雲端回寫至網頁大表！
                     exp_col: v.get("expiry", ""), # 🌟 成功從雲端回寫至網頁大表！
-                    status_col: item_status
+                    status_col: item_status,
+                    "expected_cases": int(row[10]) if str(row[10]).isdigit() else 0,
+                    "pcs_per_case": int(row[11]) if str(row[11]).isdigit() else 1,
+                    "actual_cases": int(row[12]) if str(row[12]).isdigit() else 0
                 })
 
             # ==================================================================
@@ -2063,8 +2066,8 @@ if is_tab2_active:
                             
                             # C. 品名與手填欄位：使用多重安全機制，名字不對就用 DataFrame 的欄位順序動態猜測
                             v_name = str(row.get("商品名稱", row.get("name_ja", row.get("商品名", "-"))))
-                            v_lot = str(row.get("批次號", row.get("lot_no", row.get("批次", "")))).strip()
-                            v_exp = str(row.get("有效期限", row.get("expiry", row.get("期限", "")))).strip()
+                            v_lot = str(row.get(lot_col, row.get("lot_no", ""))).strip()
+                            v_exp = str(row.get(exp_col, row.get("expiry", ""))).strip()
                             
                             # D. 箱數欄位安全防呆
                             v_exp_cases = str(row.get("expected_cases", row.get("預計箱數", 0)))
