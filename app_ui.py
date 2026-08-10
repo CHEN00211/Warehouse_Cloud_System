@@ -1902,10 +1902,8 @@ if is_tab2_active:
                     short_col: calc_shortage,    
                     lot_col: v.get("lot_no", ""), # 🌟 成功從雲端回寫至網頁大表！
                     exp_col: v.get("expiry", ""), # 🌟 成功從雲端回寫至網頁大表！
-                    status_col: item_status,
-                    "expected_cases": int(row[10]) if str(row[10]).isdigit() else 0,
-                    "pcs_per_case": int(row[11]) if str(row[11]).isdigit() else 1,
-                    "actual_cases": int(row[12]) if str(row[12]).isdigit() else 0
+                    status_col: item_status
+
                 })
 
             # ==================================================================
@@ -2073,9 +2071,11 @@ if is_tab2_active:
                             v_exp = str(row.get(exp_col, row.get("expiry", ""))).strip()
                             
                             # D. 箱數欄位安全防呆
-                            v_exp_cases = str(row.get("expected_cases", row.get("預計箱數", 0)))
-                            v_pcs_case = str(row.get("pcs_per_case", row.get("箱入數", 0)))
-                            v_act_cases = str(row.get("actual_cases", row.get("實際箱數", 0)))
+                            v_jan_clean = str(row.get(jan_col, "-")).strip()
+                            pool_item = current_manifest_pool.get(v_jan_clean, {})
+                            v_exp_cases = str(pool_item.get("expected_cases", 0))
+                            v_pcs_case = str(pool_item.get("pcs_per_case", 0))
+                            v_act_cases = str(pool_item.get("actual_cases", 0))
 
                             # 🌟 強制填入標準的 15 欄結構，死死扣住 A 到 O 欄的位置！
                             rows_to_archive.append([
