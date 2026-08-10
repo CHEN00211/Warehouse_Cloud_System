@@ -1277,17 +1277,17 @@ if is_tab2_active:
                     cloud_item = None
                     is_already_verified_on_cloud = False
                         
-                        if len(cloud_values) > 1:
-                            for row in cloud_values[1:]:
-                                if len(row) < len(header_cols):
-                                    row += [""] * (len(header_cols) - len(row))
+                    if len(cloud_values) > 1:
+                        for row in cloud_values[1:]:
+                            if len(row) < len(header_cols):
+                                row += [""] * (len(header_cols) - len(row))
                                 
-                                # 如果單號相符 且 JAN 碼相符
-                                if len(row) > 4 and str(row[0]).strip() == str(selected_order).strip() and str(row[4]).strip() == clean_target_jan:
-                                    cloud_item = row
-                                    # 💡 檢查這個品項在雲端是不是已經被點收過了
-                                    if str(row[13]).strip() in ["決收點貨", "驗貨完畢", "數量有差異", "検収完了", "数量差異あり"]:
-                                        is_already_verified_on_cloud = True
+                            # 如果單號相符 且 JAN 碼相符
+                            if len(row) > 4 and str(row[0]).strip() == str(selected_order).strip() and str(row[4]).strip() == clean_target_jan:
+                                cloud_item = row
+                                # 💡 檢查這個品項在雲端是不是已經被點收過了
+                                if str(row[13]).strip() in ["決收點貨", "驗貨完畢", "數量有差異", "検収完了", "数量差異あり"]:
+                                    is_already_verified_on_cloud = True
                                         
                         # 2. 🧩 依據雲端實時現狀，進行核心狀態機判定
                         if cloud_item is not None:
