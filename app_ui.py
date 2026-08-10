@@ -2097,13 +2097,24 @@ if is_tab2_active:
                         if rows_to_archive:
                             archive_sheet.append_rows(rows_to_archive, value_input_option="RAW")
 
-                        # 🎯 4. 精准從 Manifest 中，將單號為 selected_order 的行數「整行刪除」
+                        # 🎯 4. 全量智慧過濾盾：把別人的單據留下來，把當前單據直接過濾掉，1次搞定不敲API！
                         all_manifest_values = manifest_sheet.get_all_values()
-                        for row_idx in range(len(all_manifest_values) - 1, 0, -1):
-                            current_row = all_manifest_values[row_idx]
-                            if current_row and str(current_row[0]).strip() == str(selected_order).strip():
-                                manifest_sheet.delete_rows(row_idx + 1)
-                        
+                        if all_manifest_values:
+                            header_row = all_manifest_values[0] # 保留黃色標題列
+                            # 秘密過濾：只留下「不是目前這張單號」的所有雲端歷史數據
+                            filtered_manifest_rows = [
+                                row for row in all_manifest_values[1:] 
+                                if row and str(row[0]).strip() != str(selected_order).strip()
+                            ]
+                            # 擦乾淨雲端，並用最安全的 RAW 模式 1 次全量覆蓋射入！
+                            manifest_sheet.clear()
+                            new_values_to_write = [header_row] + filtered_manifest_rows
+
+                            try:
+                                manifest_sheet.update(new_values_to_write, "A1", value_input_option="RAW")
+                            except Exception:
+                                manifest_sheet.update(range_name="A1", values=new_values_to_write, value_input_option="RAW")
+
                         # 🎯 5. 告訴快取機制下一輪需要重新整理，並強制重新渲染
                         st.session_state["need_refresh_cloud_cache"] = True
                         st.session_state["pda_success_msg"] = f"單據 {selected_order} 已移至雲端【Archive】歷史存檔分頁，並已從【Manifest】清單中移除！"
