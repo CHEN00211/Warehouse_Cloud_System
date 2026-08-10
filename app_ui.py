@@ -1737,14 +1737,14 @@ if is_tab2_active:
                                 if not final_flattened_rows_list:
                                     raise ValueError("偵測到即將寫入雲端的平鋪名冊資料為空，自動攔截清空動作！")
 
-                                # 5. 🧽 擦乾淨雲端並精準全量射入
+                                # 5. 🧽 擦乾淨雲端並精準傳送
                                 manifest_sheet.clear()
                                 values_to_write = [header] + final_flattened_rows_list
                                     
                                 try:
-                                    manifest_sheet.update(values_to_write, "A1")
+                                    manifest_sheet.update(values_to_write, "A1", value_input_option="RAW")
                                 except Exception:
-                                    manifest_sheet.update(range_name="A1", values=values_to_write)
+                                    manifest_sheet.update(range_name="A1", values=values_to_write, value_input_option="RAW")
                                         
                                 # 存檔落盤，並標記下一輪快取需要重新刷新
                                 db["manifest_by_order"][selected_order]["items"] = current_manifest_pool
@@ -2095,7 +2095,7 @@ if is_tab2_active:
 
                         # 🎯 3. 執行雲端持久化：直接追加寫入 Archive 歷史分頁最底部
                         if rows_to_archive:
-                            archive_sheet.append_rows(rows_to_archive, value_input_option="USER_ENTERED")
+                            archive_sheet.append_rows(rows_to_archive, value_input_option="RAW")
 
                         # 🎯 4. 精准從 Manifest 中，將單號為 selected_order 的行數「整行刪除」
                         all_manifest_values = manifest_sheet.get_all_values()
