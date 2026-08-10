@@ -1274,8 +1274,8 @@ if is_tab2_active:
                         cloud_values = st.session_state.get("cloud_manifest_cache", [])
                     header_cols = ["order_no", "vendor", "expected_delive", "operator", "jan_code", "name_ja", "lot_no", "expiry", "expected_count", "actual_count", "expected_cases", "pcs_per_case", "actual_cases", "status", "archived_order"]
                         
-                        cloud_item = None
-                        is_already_verified_on_cloud = False
+                    cloud_item = None
+                    is_already_verified_on_cloud = False
                         
                         if len(cloud_values) > 1:
                             for row in cloud_values[1:]:
