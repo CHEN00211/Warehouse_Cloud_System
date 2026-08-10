@@ -1722,7 +1722,7 @@ if is_tab2_active:
                                         str(info.get("operator", "-")),
                                         str(jan_code if jan_code is not None else "-"),
                                         str(item.get("name_ja", "-")),
-                                        str(local_lot), # 🌟 使用融合後絕對不會變空白的 Lot！
+                                        f"'{local_lot}" if local_lot else "",  # 🌟 使用融合後絕對不會變空白的 Lot！
                                         str(local_exp), # 🌟 使用融合後絕對不會變空白的有效期限！
                                         str(item.get("expected_count", 0)),
                                         str(item.get("actual_count", 0)),
