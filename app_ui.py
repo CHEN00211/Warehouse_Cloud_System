@@ -4,6 +4,8 @@ import gspread
 import io          
 import re          
 import datetime
+import os
+import tempfile
 
 # 1. 頁面設定 (必須是第一行，不可更動)
 st.set_page_config(page_title="到貨驗收系統", layout="wide")
@@ -100,6 +102,119 @@ def itf_to_jan13(barcode: str) -> str:
         return jan_core + str(check_digit)
         
     return barcode # 如果是 13 位 JAN 碼或其他格式，就直接回傳不變
+
+# ========================================================
+# 本機 CSV 持久化：Tab4 實體盤點專用
+# ========================================================
+INVENTORY_SHEETS_CSV = os.path.join(os.path.dirname(__file__), "inventory_sheets.csv")
+
+_T4_CSV_COLUMNS = [
+    "sheet_id", "operator", "upload_date",
+    "jan_code", "name_ja", "location", "expiry",
+    "stock", "is_counted", "actual_stock"
+]
+
+
+def _load_t4_local():
+    """從本機 CSV 讀取 Tab4 盤點資料，回傳 {"inventory_sheets": {...}} 結構。"""
+    data = {"inventory_sheets": {}}
+    if not os.path.exists(INVENTORY_SHEETS_CSV):
+        return data
+    try:
+        df = pd.read_csv(
+            INVENTORY_SHEETS_CSV,
+            dtype={
+                "sheet_id": str, "operator": str, "upload_date": str,
+                "jan_code": str, "name_ja": str, "location": str, "expiry": str
+            }
+        )
+        for _, row in df.iterrows():
+            s_id = str(row.get("sheet_id", "default")).strip()
+            if not s_id or s_id == "nan":
+                continue
+            if s_id not in data["inventory_sheets"]:
+                data["inventory_sheets"][s_id] = {
+                    "info": {
+                        "operator": str(row.get("operator", "") or ""),
+                        "upload_date": str(row.get("upload_date", "") or "")
+                    },
+                    "items": []
+                }
+            # 正規化布林值
+            raw_counted = row.get("is_counted", False)
+            if isinstance(raw_counted, str):
+                is_counted = raw_counted.strip().lower() in ("true", "1", "yes")
+            else:
+                is_counted = bool(raw_counted)
+            # 正規化數值
+            try:
+                stock_val = int(float(row.get("stock", 0) or 0))
+            except (ValueError, TypeError):
+                stock_val = 0
+            try:
+                actual_stock_val = int(float(row.get("actual_stock", 0) or 0))
+            except (ValueError, TypeError):
+                actual_stock_val = 0
+
+            data["inventory_sheets"][s_id]["items"].append({
+                "sheet_id": s_id,
+                "jan_code": str(row.get("jan_code", "") or "").strip(),
+                "name_ja": str(row.get("name_ja", "") or "").strip(),
+                "location": str(row.get("location", "") or "").strip(),
+                "expiry": str(row.get("expiry", "") or "").strip(),
+                "stock": stock_val,
+                "is_counted": is_counted,
+                "actual_stock": actual_stock_val,
+                "operator": str(row.get("operator", "") or ""),
+                "upload_date": str(row.get("upload_date", "") or ""),
+            })
+    except Exception as e:
+        st.error(f"本機 CSV 讀取失敗: {e}")
+    return data
+
+
+def _save_t4_local(data, sheet_id=None):
+    """
+    將 t4_data 結構原子性地寫入本機 CSV。
+    sheet_id 參數保留但目前實作為全量儲存（讀-改-寫模式確保完整性）。
+    """
+    try:
+        all_rows = []
+        for s_id, content in data.get("inventory_sheets", {}).items():
+            info = content.get("info", {})
+            op = info.get("operator", "")
+            ud = info.get("upload_date", "")
+            for item in content.get("items", []):
+                all_rows.append({
+                    "sheet_id": s_id,
+                    "operator": op,
+                    "upload_date": ud,
+                    "jan_code": str(item.get("jan_code", "")),
+                    "name_ja": str(item.get("name_ja", "")),
+                    "location": str(item.get("location", "")),
+                    "expiry": str(item.get("expiry", "")),
+                    "stock": int(item.get("stock", 0) or 0),
+                    "is_counted": bool(item.get("is_counted", False)),
+                    "actual_stock": int(item.get("actual_stock", 0) or 0),
+                })
+        df_out = pd.DataFrame(all_rows, columns=_T4_CSV_COLUMNS)
+        # 原子性寫入：先寫暫存檔再改名
+        dir_name = os.path.dirname(INVENTORY_SHEETS_CSV) or "."
+        fd, tmp_path = tempfile.mkstemp(dir=dir_name, suffix=".tmp")
+        try:
+            os.close(fd)
+            df_out.to_csv(tmp_path, index=False, encoding="utf-8-sig")
+            os.replace(tmp_path, INVENTORY_SHEETS_CSV)
+        except Exception:
+            try:
+                os.unlink(tmp_path)
+            except OSError:
+                pass
+            raise
+        return True
+    except Exception as e:
+        st.error(f"本機 CSV 儲存失敗: {e}")
+        return False
 
 # ========================================================    
 # 新增段落：全域控制 Reboot 機制 (修正 st.columns 空引數報錯問題)
@@ -949,25 +1064,10 @@ if is_tab1_active:
             st.error(_t1_local_lang("錯誤：請填寫盤點單號、人員並上傳 CSV 檔案", "エラー：棚卸番号、担当者、CSVファイルを入力・添付してください"))
         else:
             try:
-                # 💡 關鍵修復點 1：就地連線、就地讀取雲端最新數據，不依賴後方分頁變數
-                sheet_t4_local = get_google_sheet("tab4")
-                raw_data_t4_local = sheet_t4_local.get_all_records()
-                
-                # 在記憶體中重組盤點結構
-                local_t4_data = {"inventory_sheets": {}}
-                for row_data in raw_data_t4_local:
-                    s_id = str(row_data.get("sheet_id", "default")).strip()
-                    if s_id not in local_t4_data["inventory_sheets"]:
-                        local_t4_data["inventory_sheets"][s_id] = {"info": {"operator": str(row_data.get("operator", "")), "upload_date": str(row_data.get("upload_date", ""))}, "items": []}
-                    
-                    val_counted = row_data.get("is_counted", False)
-                    if isinstance(val_counted, str):
-                        row_data["is_counted"] = val_counted.lower() in ['true', '1', 'yes']
-                    else:
-                        row_data["is_counted"] = bool(val_counted)
-                    local_t4_data["inventory_sheets"][s_id]["items"].append(row_data)
+                # 從本機 CSV 讀取現有盤點資料
+                local_t4_data = _load_t4_local()
 
-                # 💡 解析當前上傳的 CSV 檔案
+                # 解析當前上傳的 CSV 檔案
                 df_inv_upload = pd.read_csv(uploaded_inv_file, dtype={"jan_code": str, "location": str, "expiry": str})
                 required_inv_cols = ["jan_code", "name_ja", "location", "expiry", "stock"]
                 
@@ -981,8 +1081,10 @@ if is_tab1_active:
                     }
                     
                     for i, row in df_inv_upload.iterrows():
+                        jan_raw = str(row["jan_code"]).strip()
+                        jan_code = itf_to_jan13(jan_raw)
                         local_t4_data["inventory_sheets"][inv_sheet_id]["items"].append({
-                            "jan_code": str(row["jan_code"]).strip(),
+                            "jan_code": jan_code,
                             "name_ja": str(row["name_ja"]).strip(),
                             "location": str(row["location"]).strip() if pd.notna(row["location"]) else "",
                             "expiry": str(row["expiry"]).strip() if pd.notna(row["expiry"]) else "",
@@ -990,19 +1092,12 @@ if is_tab1_active:
                             "is_counted": False,
                             "actual_stock": 0
                         })
-                        
-                    # 💡 關鍵修復點 2：就地進行物理平鋪與純寫入雲端工作表，擺脫外部函式依賴
-                    all_rows_to_save = []
-                    for s_id, content in local_t4_data["inventory_sheets"].items():
-                        for item in content["items"]:
-                            item["sheet_id"] = s_id  
-                            all_rows_to_save.append(item)
-                    
-                    df_to_save = pd.DataFrame(all_rows_to_save)
-                    sheet_t4_local.clear()
-                    if not df_to_save.empty:
-                        sheet_t4_local.update([df_to_save.columns.values.tolist()] + df_to_save.values.tolist())
-                        
+
+                    # 原子性寫入本機 CSV
+                    _save_t4_local(local_t4_data, sheet_id=inv_sheet_id)
+                    # 清除緩存，讓 Tab4 下次重新從 CSV 讀取
+                    if "t4_cached_data" in st.session_state:
+                        del st.session_state["t4_cached_data"]
                     st.session_state.t4_form_key += 1
                     st.session_state["clear_t4_form"] = True
                     st.session_state["msg_success"] = _t1_local_lang(f"成功導入盤點明細：{inv_sheet_id}", f"棚卸明細 {inv_sheet_id} が登録されました")
@@ -2152,70 +2247,18 @@ if is_tab4_active:
     def _(zh, ja):
         return zh if is_zh else ja
 
-    # 🛠️ 3. 物理隔離：將讀取出來的雲端資料存入 tab4 專屬的全域空間，避免每次重新整理都去抓 Sheet
+    # 🛠️ 3. 物理隔離：將讀取出來的本機資料存入 tab4 專屬的全域空間，避免每次重新整理都去讀 CSV
     if "t4_cached_data" not in st.session_state:
-        try:
-            # 只有在第一次載入或需要刷新時才對 Google Sheet 連線
-            sheet_t4 = get_google_sheet("tab4")
-            raw_data_t4 = sheet_t4.get_all_records()
-            
-            # 整理成原本程式預期的 t4_data 結構
-            t4_data = {"inventory_sheets": {}}
-            for row in raw_data_t4:
-                # 💡 核心防禦：強制將從雲端讀出來的 sheet_id 轉為標準字串！
-                s_id = str(row.get("sheet_id", "default")).strip() 
-                
-                if s_id not in t4_data["inventory_sheets"]:
-                    t4_data["inventory_sheets"][s_id] = {
-                        "info": {
-                            "operator": str(row.get("operator", "")),
-                            "upload_date": str(row.get("upload_date", ""))
-                        },
-                        "items": []
-                    }
-                
-                # 🛠️ 完美對齊：把 is_counted 與 append 邏輯全部收納進 for 迴圈內部
-                val = row.get("is_counted", False)
-                
-                # 將各種可能的型別轉為布林值 (處理字串、空值、數字)
-                if isinstance(val, str):
-                    row["is_counted"] = val.lower() in ['true', '1', 'yes']
-                else:
-                    row["is_counted"] = bool(val)
-                
-                # 把當前這一列資料正確塞進該張單據的 items 清單中
-                t4_data["inventory_sheets"][s_id]["items"].append(row)
-                
-            # 當所有資料都處理完畢後，才打包鎖進緩存口袋
-            st.session_state.t4_cached_data = t4_data
-            
-        except Exception as e:
-            st.error(f"雲端讀取失敗: {e}")
-            st.session_state.t4_cached_data = {"inventory_sheets": {}}
+        st.session_state.t4_cached_data = _load_t4_local()
 
     # 讓下方的舊程式碼直接使用隔離後的資料，完全相容您原本的邏輯
     t4_data = st.session_state.t4_cached_data
 
 
-    # 2. 專屬存檔安全函式
-    def _tab4_isolated_save(data_to_save):
-        try:
-            sheet = get_google_sheet("tab4")
-            # 攤平資料：將字典轉回 DataFrame
-            all_rows = []
-            for s_id, content in data_to_save["inventory_sheets"].items():
-                for item in content["items"]:
-                    item["sheet_id"] = s_id  # 確保 sheet_id 有寫入
-                    all_rows.append(item)
-            
-            df_to_save = pd.DataFrame(all_rows)
-            
-            # 清空並寫入 (先寫表頭，再寫資料)
-            sheet.clear()
-            if not df_to_save.empty:
-                sheet.update([df_to_save.columns.values.tolist()] + df_to_save.values.tolist())
-        except Exception as e:
-            st.error(f"雲端存檔失敗: {e}")
+    # 2. 專屬存檔安全函式（使用本機 CSV 原子性寫入）
+    def _tab4_isolated_save(data_to_save, sheet_id=None):
+        if _save_t4_local(data_to_save, sheet_id=sheet_id):
+            st.session_state.t4_cached_data = data_to_save
 
 
     # 2. 選擇欲執行的盤點表單
