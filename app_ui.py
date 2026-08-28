@@ -1045,6 +1045,15 @@ if is_tab1_active:
                     sheet_t4_local.clear()
                     if not df_to_save.empty:
                         sheet_t4_local.update([df_to_save.columns.values.tolist()] + df_to_save.values.tolist())
+                    else:
+                        sheet_t4_local.update([[
+                            "sheet_id", "operator", "upload_date", "jan_code", "name_ja",
+                            "location", "expiry", "stock", "actual_stock", "is_counted",
+                            "source_location", "source_expiry", "source_stock"
+                        ]])
+
+                    # 上傳後同步更新 Tab4 快取，避免雲端已寫入但畫面仍顯示舊資料
+                    st.session_state["t4_cached_data"] = local_t4_data
                         
                     st.session_state.t4_form_key += 1
                     st.session_state["clear_t4_form"] = True
