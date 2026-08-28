@@ -10,3 +10,7 @@ __pycache__/
 inventory.db
 database.json
 database_tab4.json
+
+# Tab4 本機盤點 CSV（執行期產生，不應提交）
+inventory_sheets.csv
+inventory_sheets.csv.tmp
