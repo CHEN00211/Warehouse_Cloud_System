@@ -30,7 +30,7 @@ def save_data(rows_list, sheet):
     try:
         # 定義固定的標準表頭
         standard_header = [
-            "order_no", "vendor", "expected_delive", "operator", 
+            "order_no", "vendor", "expected_delivery", "operator", 
             "jan_code", "name_ja", "lot_no", "expiry", "expected_count", 
             "actual_count", "expected_cases", "pcs_per_case", "actual_cases", "status", "archived_order"
         ]
@@ -49,7 +49,7 @@ def save_data(rows_list, sheet):
             values_to_write.append([
                 str(row.get("order_no", "-")),
                 str(row.get("vendor", "-")),
-                str(row.get("expected_delive", "-")),
+                str(row.get("expected_delivery", row.get("expected_delive", "-"))),
                 str(row.get("operator", "-")),
                 str(row.get("jan_code", "-")),
                 str(row.get("name_ja", "-")),
@@ -258,7 +258,7 @@ if "db" not in st.session_state:
                     temp_manifest[o_no] = {
                         "info": {
                             "vendor": str(row.get("vendor", "-")),
-                            "expected_delivery": str(row.get("expected_delive", "-")), 
+                            "expected_delivery": str(row.get("expected_delivery", row.get("expected_delive", "-"))), 
                             "operator": str(row.get("operator", "-"))
                         },
                         "items": {},
@@ -1006,7 +1006,7 @@ if is_tab1_active:
 
                         # 💡 就地打包並執行本地防禦寫入器，完全隔絕前後宣告覆蓋爭議
                         try:
-                            header = ["order_no", "vendor", "expected_delive", "operator", "jan_code", "name_ja", "lot_no", "expiry", "expected_count", "actual_count", "expected_cases", "pcs_per_case", "actual_cases", "status", "archived_order"]
+                            header = ["order_no", "vendor", "expected_delivery", "operator", "jan_code", "name_ja", "lot_no", "expiry", "expected_count", "actual_count", "expected_cases", "pcs_per_case", "actual_cases", "status", "archived_order"]
                             manifest_sheet.clear()
                             
                             if flattened_rows:
@@ -1190,7 +1190,7 @@ if is_tab1_active:
                     
                     # 定義標準的 13 個欄位名稱（必須跟您的雲端第一列標頭完全一致）
                     columns_template = [
-                        "order_no", "vendor", "expected_delive", "operator", "jan_code", 
+                        "order_no", "vendor", "expected_delivery", "operator", "jan_code", 
                         "name_ja", "expected_count", "actual_count", "expected_cases", 
                         "pcs_per_case", "actual_cases", "status", "archived_order"
                     ]
@@ -1202,7 +1202,7 @@ if is_tab1_active:
                             flattened_rows.append({
                                 "order_no": str(o_no).strip().zfill(7), # 強制完美補零
                                 "vendor": str(info.get("vendor", "-")),
-                                "expected_delive": str(info.get("expected_delivery", "-")),
+                                "expected_delivery": str(info.get("expected_delivery", "-")),
                                 "operator": str(info.get("operator", "-")),
                                 "jan_code": str(jan_code),
                                 "name_ja": str(item.get("name_ja", "-")),
@@ -1370,7 +1370,7 @@ if is_tab2_active:
                         # 🛡️ 核心流量防禦防線：如果流量超標，自動退回讀取記憶體快取
                         cloud_values = st.session_state.get("cloud_manifest_cache", [])
                         
-                    header_cols = ["order_no", "vendor", "expected_delive", "operator", "jan_code", "name_ja", "lot_no", "expiry", "expected_count", "actual_count", "expected_cases", "pcs_per_case", "actual_cases", "status", "archived_order"]
+                    header_cols = ["order_no", "vendor", "expected_delivery", "operator", "jan_code", "name_ja", "lot_no", "expiry", "expected_count", "actual_count", "expected_cases", "pcs_per_case", "actual_cases", "status", "archived_order"]
                     
                     cloud_item = None
                     is_already_verified_on_cloud = False
@@ -1761,7 +1761,7 @@ if is_tab2_active:
                             # ==================================================================
                             try:
                                 manifest_sheet = get_google_sheet("Manifest")
-                                header = ["order_no", "vendor", "expected_delive", "operator", "jan_code", "name_ja", "lot_no", "expiry", "expected_count", "actual_count", "expected_cases", "pcs_per_case", "actual_cases", "status", "archived_order"]
+                                header = ["order_no", "vendor", "expected_delivery", "operator", "jan_code", "name_ja", "lot_no", "expiry", "expected_count", "actual_count", "expected_cases", "pcs_per_case", "actual_cases", "status", "archived_order"]
                                     
                                 # 1. ⚡ 實時從我們建立的記憶體快取中，撈出當前大表所有資料
                                 cloud_values = st.session_state.get("cloud_manifest_cache", [])
@@ -1915,7 +1915,7 @@ if is_tab2_active:
                 # 1. ⚡ 實時拉取雲端當前最真實的整張大表
                 manifest_sheet = get_google_sheet("Manifest")
                 cloud_values = manifest_sheet.get_all_values()
-                header_cols = ["order_no", "vendor", "expected_delive", "operator", "jan_code", "name_ja", "lot_no", "expiry", "expected_count", "actual_count", "expected_cases", "pcs_per_case", "actual_cases", "status", "archived_order"]
+                header_cols = ["order_no", "vendor", "expected_delivery", "operator", "jan_code", "name_ja", "lot_no", "expiry", "expected_count", "actual_count", "expected_cases", "pcs_per_case", "actual_cases", "status", "archived_order"]
                 
                 # 2. 🧩 將雲端資料過濾，只留下目前這張單號（selected_order）的最新數據
                 current_manifest_pool = {}
@@ -2008,7 +2008,7 @@ if is_tab2_active:
             try:
                 manifest_sheet = get_google_sheet("Manifest")
                 cloud_values = manifest_sheet.get_all_values()
-                header_cols = ["order_no", "vendor", "expected_delive", "operator", "jan_code", "name_ja", "lot_no", "expiry", "expected_count", "actual_count", "expected_cases", "pcs_per_case", "actual_cases", "status", "archived_order"]
+                header_cols = ["order_no", "vendor", "expected_delivery", "operator", "jan_code", "name_ja", "lot_no", "expiry", "expected_count", "actual_count", "expected_cases", "pcs_per_case", "actual_cases", "status", "archived_order"]
                 
                 # 💡 核心安全容器：清空所有舊歷史，確保只裝一份
                 receiving_report_list = []
@@ -2139,7 +2139,7 @@ if is_tab2_active:
                         archive_sheet = get_google_sheet("Archive")
                         
                         # 定義標準的雲端 15 欄欄位
-                        header = ["order_no", "vendor", "expected_delive", "operator", "jan_code", "name_ja", "lot_no", "expiry", "expected_count", "actual_count", "expected_cases", "pcs_per_case", "actual_cases", "status", "archived_order"]
+                        header = ["order_no", "vendor", "expected_delivery", "operator", "jan_code", "name_ja", "lot_no", "expiry", "expected_count", "actual_count", "expected_cases", "pcs_per_case", "actual_cases", "status", "archived_order"]
                         
                         rows_to_archive = []
                         
