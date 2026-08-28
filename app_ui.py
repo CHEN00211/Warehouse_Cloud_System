@@ -984,8 +984,34 @@ if is_tab1_active:
                         row_data["is_counted"] = bool(val_counted)
                     local_t4_data["inventory_sheets"][s_id]["items"].append(row_data)
 
-                # 💡 解析當前上傳的 CSV 檔案
-                df_inv_upload = pd.read_csv(uploaded_inv_file, dtype={"jan_code": str, "location": str, "expiry": str})
+                # 💡 解析當前上傳的 CSV 檔案，支援本地版使用的中日文表頭
+                df_inv_upload = pd.read_csv(
+                    uploaded_inv_file,
+                    dtype=str,
+                    encoding="utf-8-sig",
+                ).fillna("")
+                df_inv_upload.columns = [
+                    str(column).replace("\ufeff", "").strip()
+                    for column in df_inv_upload.columns
+                ]
+                inv_col_map = {
+                    "JANコード": "jan_code",
+                    "JAN條碼": "jan_code",
+                    "商品名": "name_ja",
+                    "商品名稱": "name_ja",
+                    "貨位": "location",
+                    "ロケーション": "location",
+                    "有效期限": "expiry",
+                    "效期": "expiry",
+                    "賞味期限": "expiry",
+                    "庫存數": "stock",
+                    "庫存數量": "stock",
+                    "庫存": "stock",
+                }
+                df_inv_upload.rename(
+                    columns={column: inv_col_map.get(column, column) for column in df_inv_upload.columns},
+                    inplace=True,
+                )
                 required_inv_cols = ["jan_code", "name_ja", "location", "expiry", "stock"]
                 
                 if all(col in df_inv_upload.columns for col in required_inv_cols):
@@ -1003,7 +1029,7 @@ if is_tab1_active:
                             "name_ja": str(row["name_ja"]).strip(),
                             "location": str(row["location"]).strip() if pd.notna(row["location"]) else "",
                             "expiry": str(row["expiry"]).strip() if pd.notna(row["expiry"]) else "",
-                            "stock": int(row["stock"]) if pd.notna(row["stock"]) else 0,
+                            "stock": _to_int(row["stock"], 0),
                             "is_counted": False,
                             "actual_stock": 0
                         })
