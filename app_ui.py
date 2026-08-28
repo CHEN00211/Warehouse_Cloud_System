@@ -5,6 +5,15 @@ import io
 import re          
 import datetime
 
+
+def _to_int(value, default=0):
+    try:
+        text = str(value).strip()
+        return default if not text else int(float(text))
+    except (TypeError, ValueError):
+        return default
+
+
 # 1. 頁面設定 (必須是第一行，不可更動)
 st.set_page_config(page_title="到貨驗收系統", layout="wide")
 st.title("到貨驗收系統")
@@ -315,16 +324,24 @@ def load_db_from_sheets():
                 }
                 
             jan = str(row.get("jan_code", "")).strip()
+            lot_no = str(row.get("lot_no", "")).strip()
+            expiry = str(row.get("expiry", "")).strip()
+            is_sub_row = str(row.get("is_sub_row", "")).strip().lower() in ["true", "1", "yes"]
+            is_sub_row = is_sub_row or (
+                _to_int(row.get("expected_count", 0), 0) == 0 and bool(lot_no or expiry)
+            )
             if jan:
-                manifest_dict[o_no]["items"][jan] = {
+                item_key = f"{jan}_sub_{len(manifest_dict[o_no]['items'])}" if is_sub_row else jan
+                manifest_dict[o_no]["items"][item_key] = {
+                    "jan_code": jan,
                     "name_ja": row.get("name_ja", ""),
-                    "expected_count": int(row.get("expected_count", 0)),
-                    "actual_count": int(row.get("actual_count", 0)),
-                    "lot_no": str(row.get("lot_no", "")),
-                    "expiry": str(row.get("expiry", "")),
+                    "expected_count": _to_int(row.get("expected_count", 0)),
+                    "actual_count": _to_int(row.get("actual_count", 0)),
+                    "lot_no": lot_no,
+                    "expiry": expiry,
                     "status": str(row.get("status", "未點收")),
-                    "is_sub_row": str(row.get("is_sub_row", "False")).lower() in ['true', '1', 'yes'],
-                    "parent_jan": str(row.get("parent_jan", ""))
+                    "is_sub_row": is_sub_row,
+                    "parent_jan": str(row.get("parent_jan", "")).strip() or (jan if is_sub_row else "")
                 }
                 
             # 💡 核心防禦：萬一這張單據前面的行數 info 漏掉了，後面任何一行只要有資料就自動反向補齊！
@@ -876,7 +893,7 @@ if is_tab1_active:
                                     str(info.get("vendor", "-") if info.get("vendor") is not None else "-"),
                                     str(info.get("expected_delivery", "-") if info.get("expected_delivery") is not None else "-"),
                                     str(info.get("operator", "-") if info.get("operator") is not None else "-"),
-                                    str(jan_code if jan_code is not None else "-"),
+                                    str(item.get("parent_jan") or item.get("jan_code") or jan_code or "-"),
                                     str(item.get("name_ja", "-") if item.get("name_ja") is not None else "-"),
                                     str(item.get("lot_no", "") if item.get("lot_no") is not None else ""),
                                     str(item.get("expiry", "") if item.get("expiry") is not None else ""),
@@ -1109,7 +1126,7 @@ if is_tab1_active:
                                 "vendor": str(info.get("vendor", "-")),
                                 "expected_delive": str(info.get("expected_delivery", "-")),
                                 "operator": str(info.get("operator", "-")),
-                                "jan_code": str(jan_code),
+                                "jan_code": str(item.get("parent_jan") or item.get("jan_code") or jan_code),
                                 "name_ja": str(item.get("name_ja", "-")),
                                 "expected_count": str(item.get("expected_count", 0)),
                                 "actual_count": str(item.get("actual_count", 0)),
@@ -1721,7 +1738,7 @@ if is_tab2_active:
                                         str(info.get("vendor", "-")),
                                         str(info.get("expected_delivery", "-")),
                                         str(info.get("operator", "-")),
-                                        str(jan_code if jan_code is not None else "-"),
+                                        str(item.get("parent_jan") or item.get("jan_code") or jan_code or "-"),
                                         str(item.get("name_ja", "-")),
                                         f"'{local_lot}" if local_lot else "",  # 🌟 使用融合後絕對不會變空白的 Lot！
                                         str(local_exp), # 🌟 使用融合後絕對不會變空白的有效期限！
