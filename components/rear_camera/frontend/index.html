@@ -14,71 +14,166 @@
       background: transparent;
       padding: 4px 0 8px 0;
     }
-    .wrap {
+    .container {
+      width: 100%;
+      max-width: 680px;
       display: flex;
       flex-direction: column;
-      gap: 6px;
-    }
-    .cam-label {
-      position: relative;
-      overflow: hidden;
-      display: flex;
-      align-items: center;
-      justify-content: center;
       gap: 8px;
-      width: 100%;
-      padding: 14px 16px;
-      border-radius: 10px;
-      background-color: var(--primary-color, #ff4b4b);
-      color: #ffffff;
-      font-size: 16px;
-      font-weight: 600;
-      cursor: pointer;
-      user-select: none;
-      -webkit-tap-highlight-color: transparent;
-      transition: opacity 0.15s ease;
-    }
-    .cam-label:active {
-      opacity: 0.85;
-    }
-    .cam-label.busy {
-      opacity: 0.7;
-      pointer-events: none;
     }
     .hint {
       font-size: 13px;
       color: var(--hint-color, #666666);
       line-height: 1.4;
     }
-    .cam-input {
+    .preview-box {
+      position: relative;
+      width: 100%;
+      background: #111111;
+      border-radius: 10px;
+      overflow: hidden;
+      min-height: 240px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    video {
+      width: 100%;
+      height: auto;
+      max-height: 420px;
+      object-fit: cover;
+      display: block;
+    }
+    .guide-line {
+      position: absolute;
+      left: 10%;
+      right: 10%;
+      top: 50%;
+      height: 2px;
+      background: rgba(255, 75, 75, 0.85);
+      box-shadow: 0 0 6px rgba(255, 75, 75, 0.9);
+      pointer-events: none;
+    }
+    .guide-frame {
+      position: absolute;
+      left: 8%;
+      right: 8%;
+      top: 28%;
+      bottom: 28%;
+      border: 2px solid rgba(255, 255, 255, 0.65);
+      border-radius: 8px;
+      pointer-events: none;
+    }
+    .flash {
       position: absolute;
       inset: 0;
-      width: 100%;
-      height: 100%;
+      background: #ffffff;
       opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.18s ease;
+    }
+    .flash.active {
+      opacity: 0.7;
+    }
+    .status-overlay {
+      position: absolute;
+      inset: 0;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      padding: 16px;
+      text-align: center;
+      color: #ffffff;
+      background: rgba(0, 0, 0, 0.78);
+      font-size: 14px;
+      line-height: 1.5;
+    }
+    .status-overlay.show {
+      display: flex;
+    }
+    .controls {
+      display: flex;
+      gap: 8px;
+      width: 100%;
+    }
+    button {
+      border: none;
+      border-radius: 8px;
+      padding: 12px 14px;
+      font-size: 15px;
+      font-weight: 600;
       cursor: pointer;
-      font-size: 0;
+      -webkit-tap-highlight-color: transparent;
+      transition: opacity 0.15s ease;
+    }
+    button:active {
+      opacity: 0.82;
+    }
+    button:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+    .btn-primary {
+      flex: 3;
+      background-color: var(--primary-color, #ff4b4b);
+      color: #ffffff;
+    }
+    .btn-secondary {
+      flex: 1.4;
+      background-color: var(--secondary-bg, #e6e9ef);
+      color: var(--text-color, #262730);
+    }
+    .btn-retry {
+      background-color: var(--primary-color, #ff4b4b);
+      color: #ffffff;
+      padding: 10px 18px;
     }
   </style>
 </head>
 <body>
-  <div class="wrap">
-    <div id="camBtn" class="cam-label">
-      <span id="camBtnText">📷 開啟後鏡頭拍條碼</span>
-      <input id="camInput" class="cam-input" type="file" accept="image/*" capture="environment" />
-    </div>
+  <div class="container">
     <div id="hintText" class="hint"></div>
+
+    <div class="preview-box" id="previewBox">
+      <video id="video" playsinline autoplay muted></video>
+      <div class="guide-frame"></div>
+      <div class="guide-line"></div>
+      <div id="flash" class="flash"></div>
+      <div id="statusOverlay" class="status-overlay show">
+        <div id="statusMsg">正在開啟後鏡頭...</div>
+        <button id="retryBtn" class="btn-retry" type="button" style="display: none;">重新開啟鏡頭</button>
+      </div>
+    </div>
+
+    <div class="controls">
+      <button id="captureBtn" class="btn-primary" type="button" disabled>拍照辨識</button>
+      <button id="flipBtn" class="btn-secondary" type="button" disabled>切換鏡頭</button>
+    </div>
   </div>
 
   <script>
     (function () {
-      const camBtn = document.getElementById("camBtn");
-      const camBtnText = document.getElementById("camBtnText");
-      const camInput = document.getElementById("camInput");
+      const video = document.getElementById("video");
+      const flash = document.getElementById("flash");
+      const statusOverlay = document.getElementById("statusOverlay");
+      const statusMsg = document.getElementById("statusMsg");
+      const retryBtn = document.getElementById("retryBtn");
+      const captureBtn = document.getElementById("captureBtn");
+      const flipBtn = document.getElementById("flipBtn");
       const hintText = document.getElementById("hintText");
 
-      let labelText = "📷 開啟後鏡頭拍條碼";
-      let processingText = "處理照片中...";
+      video.playsInline = true;
+      video.muted = true;
+      video.autoplay = true;
+
+      let currentStream = null;
+      let currentFacing = "environment"; // 預設強制後鏡頭
+      let cameraStarted = false;
+      let isCapturing = false;
+      let labelCapture = "拍照辨識";
+      let labelProcessing = "辨識中...";
 
       function sendMessage(type, data) {
         window.parent.postMessage(
@@ -88,81 +183,185 @@
       }
 
       function updateHeight() {
-        const h = Math.max(document.documentElement.scrollHeight, document.body.scrollHeight, 64);
-        sendMessage("streamlit:setFrameHeight", { height: h + 4 });
+        const h = Math.max(document.documentElement.scrollHeight, document.body.scrollHeight, 320);
+        sendMessage("streamlit:setFrameHeight", { height: h + 6 });
       }
+
+      function stopStream() {
+        if (currentStream) {
+          currentStream.getTracks().forEach(function (track) {
+            try { track.stop(); } catch (e) {}
+          });
+          currentStream = null;
+        }
+        video.srcObject = null;
+      }
+
+      function showStatus(msg, showRetry) {
+        statusMsg.textContent = msg;
+        retryBtn.style.display = showRetry ? "inline-block" : "none";
+        statusOverlay.classList.add("show");
+        captureBtn.disabled = true;
+        updateHeight();
+      }
+
+      function hideStatus() {
+        statusOverlay.classList.remove("show");
+        captureBtn.textContent = labelCapture;
+        captureBtn.disabled = false;
+        flipBtn.disabled = false;
+        updateHeight();
+      }
+
+      async function requestStream(facing) {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          throw new Error("瀏覽器不支援相機存取（請確認網址為 HTTPS）");
+        }
+
+        const attempts = [
+          {
+            video: {
+              facingMode: { exact: facing },
+              width: { ideal: 1280 },
+              height: { ideal: 720 },
+            },
+            audio: false,
+          },
+          {
+            video: {
+              facingMode: { ideal: facing },
+              width: { ideal: 1280 },
+              height: { ideal: 720 },
+            },
+            audio: false,
+          },
+          {
+            video: true,
+            audio: false,
+          },
+        ];
+
+        let lastErr = null;
+        for (const constraints of attempts) {
+          try {
+            return await navigator.mediaDevices.getUserMedia(constraints);
+          } catch (err) {
+            lastErr = err;
+            if (err && (err.name === "NotAllowedError" || err.name === "PermissionDeniedError")) {
+              throw err;
+            }
+          }
+        }
+        throw lastErr || new Error("無法開啟相機");
+      }
+
+      async function startCamera(facing) {
+        stopStream();
+        showStatus(facing === "environment" ? "正在開啟後鏡頭..." : "正在開啟前鏡頭...", false);
+        try {
+          const stream = await requestStream(facing);
+          currentStream = stream;
+          currentFacing = facing;
+          video.srcObject = stream;
+          await video.play();
+          hideStatus();
+        } catch (err) {
+          const msg = (err && err.name === "NotAllowedError")
+            ? "未取得相機權限，請在瀏覽器允許相機存取後點擊下方重試。"
+            : ("相機啟動失敗：" + (err && err.message ? err.message : String(err)));
+          showStatus(msg, true);
+          flipBtn.disabled = false;
+        }
+      }
+
+      function takePhoto() {
+        if (!currentStream || !video.videoWidth || !video.videoHeight || isCapturing) return;
+
+        isCapturing = true;
+        captureBtn.disabled = true;
+        captureBtn.textContent = labelProcessing;
+
+        flash.classList.add("active");
+        setTimeout(function () { flash.classList.remove("active"); }, 160);
+
+        try {
+          const canvas = document.createElement("canvas");
+          canvas.width = video.videoWidth;
+          canvas.height = video.videoHeight;
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+          const dataUrl = canvas.toDataURL("image/jpeg", 0.92);
+          const captureId = Date.now().toString() + "_" + Math.random().toString(36).slice(2, 8);
+
+          sendMessage("streamlit:setComponentValue", {
+            value: { data_url: dataUrl, capture_id: captureId },
+            dataType: "json",
+          });
+        } finally {
+          setTimeout(function () {
+            isCapturing = false;
+            captureBtn.textContent = labelCapture;
+            captureBtn.disabled = !currentStream;
+          }, 500);
+        }
+      }
+
+      captureBtn.addEventListener("click", takePhoto);
+      video.addEventListener("click", takePhoto);
+
+      flipBtn.addEventListener("click", function () {
+        const nextFacing = currentFacing === "environment" ? "user" : "environment";
+        startCamera(nextFacing);
+      });
+
+      retryBtn.addEventListener("click", function () {
+        startCamera(currentFacing);
+      });
+
+      video.addEventListener("loadedmetadata", function () {
+        updateHeight();
+      });
+
+      window.addEventListener("resize", updateHeight);
+      window.addEventListener("pagehide", stopStream);
+      window.addEventListener("beforeunload", stopStream);
 
       window.addEventListener("message", function (event) {
         if (!event.data || event.data.type !== "streamlit:render") return;
         const args = event.data.args || {};
         const theme = event.data.theme || {};
 
-        if (args.label) labelText = args.label;
-        if (args.processing_text) processingText = args.processing_text;
-
-        if (!camBtn.classList.contains("busy")) {
-          camBtnText.textContent = labelText;
+        if (args.label) {
+          labelCapture = args.label;
+          if (!isCapturing) {
+            captureBtn.textContent = labelCapture;
+          }
+        }
+        if (args.processing_text) {
+          labelProcessing = args.processing_text;
+        }
+        if (args.flip_label) {
+          flipBtn.textContent = args.flip_label;
         }
         hintText.textContent = args.hint || "";
 
         if (theme.primaryColor) {
           document.documentElement.style.setProperty("--primary-color", theme.primaryColor);
         }
+        if (theme.secondaryBackgroundColor) {
+          document.documentElement.style.setProperty("--secondary-bg", theme.secondaryBackgroundColor);
+        }
         if (theme.textColor) {
+          document.documentElement.style.setProperty("--text-color", theme.textColor);
           document.documentElement.style.setProperty("--hint-color", theme.textColor + "AA");
         }
+
+        if (!cameraStarted) {
+          cameraStarted = true;
+          startCamera("environment");
+        }
         updateHeight();
-      });
-
-      function compressAndSend(file) {
-        camBtn.classList.add("busy");
-        camBtnText.textContent = processingText;
-
-        const objectUrl = URL.createObjectURL(file);
-        const img = new Image();
-        img.onload = function () {
-          try {
-            const maxDim = 1600;
-            let w = img.naturalWidth || img.width;
-            let h = img.naturalHeight || img.height;
-            if (w > maxDim || h > maxDim) {
-              const scale = maxDim / Math.max(w, h);
-              w = Math.max(1, Math.round(w * scale));
-              h = Math.max(1, Math.round(h * scale));
-            }
-            const canvas = document.createElement("canvas");
-            canvas.width = w;
-            canvas.height = h;
-            const ctx = canvas.getContext("2d");
-            ctx.drawImage(img, 0, 0, w, h);
-
-            const dataUrl = canvas.toDataURL("image/jpeg", 0.9);
-            const captureId = Date.now().toString() + "_" + Math.random().toString(36).slice(2, 8);
-
-            sendMessage("streamlit:setComponentValue", {
-              value: { data_url: dataUrl, capture_id: captureId },
-              dataType: "json",
-            });
-          } finally {
-            URL.revokeObjectURL(objectUrl);
-            camInput.value = "";
-            camBtn.classList.remove("busy");
-            camBtnText.textContent = labelText;
-          }
-        };
-        img.onerror = function () {
-          URL.revokeObjectURL(objectUrl);
-          camInput.value = "";
-          camBtn.classList.remove("busy");
-          camBtnText.textContent = labelText;
-        };
-        img.src = objectUrl;
-      }
-
-      camInput.addEventListener("change", function (e) {
-        const file = e.target.files && e.target.files[0];
-        if (!file) return;
-        compressAndSend(file);
       });
 
       sendMessage("streamlit:componentReady", { apiVersion: 1 });
@@ -171,3 +370,4 @@
   </script>
 </body>
 </html>
+
