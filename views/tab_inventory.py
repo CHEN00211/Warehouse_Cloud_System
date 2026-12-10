@@ -133,11 +133,9 @@ def render_tab_inventory(lang: str) -> None:
             label=bi(lang, "拍照掃碼", "撮影して読取"),
             hint=bi(
                 lang,
-                "預設後鏡頭：將條碼對準紅線（距離約 15 公分），點畫面或下方「拍照掃碼」即可辨識。",
-                "背面カメラ：バーコードを赤線に合わせ（約15cm）、画面または「撮影して読取」をタップしてください。",
+                "預設後鏡頭：將條碼對準畫面中央（距離約 15 公分），點一下畫面即可拍照辨識。",
+                "背面カメラ：バーコードを中央に合わせ（約15cm）、画面をタップして撮影・読取します。",
             ),
-            processing_text=bi(lang, "辨識條碼中...", "バーコード読取中..."),
-            flip_label=bi(lang, "切換鏡頭", "カメラ切替"),
             key=f"t4_rear_cam_{selected_sheet}",
         )
         if cam_result_t4 is not None:
@@ -345,4 +343,3 @@ def render_tab_inventory(lang: str) -> None:
             mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
             key=f"inv_excel_download_t4_{selected_sheet}",
         )
-
