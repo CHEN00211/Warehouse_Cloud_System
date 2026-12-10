@@ -1,9 +1,10 @@
-"""強制喚起手機後鏡頭拍照的 Streamlit 自訂元件（支援 iPhone Safari / Chrome / Android）。"""
+"""強制喚起手機後鏡頭即時預覽的 Streamlit 自訂元件（支援 iPhone Safari / Chrome / Android）。"""
 
 from __future__ import annotations
 
 import base64
 import io
+import json
 import os
 from typing import Optional, Tuple
 
@@ -37,6 +38,15 @@ def rear_camera_input(
         default=None,
         key=key,
     )
+    if result is None:
+        return None
+
+    if isinstance(result, str):
+        try:
+            result = json.loads(result)
+        except Exception:
+            return None
+
     if not isinstance(result, dict):
         return None
 
