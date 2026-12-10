@@ -1,0 +1,53 @@
+"""強制喚起手機後鏡頭拍照的 Streamlit 自訂元件（支援 iPhone Safari / Chrome / Android）。"""
+
+from __future__ import annotations
+
+import base64
+import io
+import os
+from typing import Optional, Tuple
+
+import streamlit.components.v1 as components
+
+_CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
+_FRONTEND_DIR = os.path.join(_CURRENT_DIR, "frontend")
+
+_rear_camera_component = components.declare_component(
+    "rear_camera_input",
+    path=_FRONTEND_DIR,
+)
+
+
+def rear_camera_input(
+    label: str,
+    hint: str = "",
+    processing_text: str = "處理照片中...",
+    key: Optional[str] = None,
+) -> Optional[Tuple[io.BytesIO, str]]:
+    """
+    渲染「後鏡頭拍照」按鈕。
+    成功拍照並回傳時，回傳 `(BytesIO 影像檔, 唯一 capture_id)`；尚未拍照回傳 `None`。
+    """
+    result = _rear_camera_component(
+        label=label,
+        hint=hint,
+        processing_text=processing_text,
+        default=None,
+        key=key,
+    )
+    if not isinstance(result, dict):
+        return None
+
+    data_url = result.get("data_url")
+    capture_id = str(result.get("capture_id", "")).strip()
+    if not data_url or not capture_id or "," not in str(data_url):
+        return None
+
+    try:
+        _, b64_payload = str(data_url).split(",", 1)
+        raw_bytes = base64.b64decode(b64_payload)
+        buf = io.BytesIO(raw_bytes)
+        buf.seek(0)
+        return buf, capture_id
+    except Exception:
+        return None

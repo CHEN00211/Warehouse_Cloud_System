@@ -1,0 +1,173 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+    body {
+      background: transparent;
+      padding: 4px 0 8px 0;
+    }
+    .wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .cam-label {
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      width: 100%;
+      padding: 14px 16px;
+      border-radius: 10px;
+      background-color: var(--primary-color, #ff4b4b);
+      color: #ffffff;
+      font-size: 16px;
+      font-weight: 600;
+      cursor: pointer;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      transition: opacity 0.15s ease;
+    }
+    .cam-label:active {
+      opacity: 0.85;
+    }
+    .cam-label.busy {
+      opacity: 0.7;
+      pointer-events: none;
+    }
+    .hint {
+      font-size: 13px;
+      color: var(--hint-color, #666666);
+      line-height: 1.4;
+    }
+    .cam-input {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      opacity: 0;
+      cursor: pointer;
+      font-size: 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div id="camBtn" class="cam-label">
+      <span id="camBtnText">📷 開啟後鏡頭拍條碼</span>
+      <input id="camInput" class="cam-input" type="file" accept="image/*" capture="environment" />
+    </div>
+    <div id="hintText" class="hint"></div>
+  </div>
+
+  <script>
+    (function () {
+      const camBtn = document.getElementById("camBtn");
+      const camBtnText = document.getElementById("camBtnText");
+      const camInput = document.getElementById("camInput");
+      const hintText = document.getElementById("hintText");
+
+      let labelText = "📷 開啟後鏡頭拍條碼";
+      let processingText = "處理照片中...";
+
+      function sendMessage(type, data) {
+        window.parent.postMessage(
+          Object.assign({ isStreamlitMessage: true, type: type }, data || {}),
+          "*"
+        );
+      }
+
+      function updateHeight() {
+        const h = Math.max(document.documentElement.scrollHeight, document.body.scrollHeight, 64);
+        sendMessage("streamlit:setFrameHeight", { height: h + 4 });
+      }
+
+      window.addEventListener("message", function (event) {
+        if (!event.data || event.data.type !== "streamlit:render") return;
+        const args = event.data.args || {};
+        const theme = event.data.theme || {};
+
+        if (args.label) labelText = args.label;
+        if (args.processing_text) processingText = args.processing_text;
+
+        if (!camBtn.classList.contains("busy")) {
+          camBtnText.textContent = labelText;
+        }
+        hintText.textContent = args.hint || "";
+
+        if (theme.primaryColor) {
+          document.documentElement.style.setProperty("--primary-color", theme.primaryColor);
+        }
+        if (theme.textColor) {
+          document.documentElement.style.setProperty("--hint-color", theme.textColor + "AA");
+        }
+        updateHeight();
+      });
+
+      function compressAndSend(file) {
+        camBtn.classList.add("busy");
+        camBtnText.textContent = processingText;
+
+        const objectUrl = URL.createObjectURL(file);
+        const img = new Image();
+        img.onload = function () {
+          try {
+            const maxDim = 1600;
+            let w = img.naturalWidth || img.width;
+            let h = img.naturalHeight || img.height;
+            if (w > maxDim || h > maxDim) {
+              const scale = maxDim / Math.max(w, h);
+              w = Math.max(1, Math.round(w * scale));
+              h = Math.max(1, Math.round(h * scale));
+            }
+            const canvas = document.createElement("canvas");
+            canvas.width = w;
+            canvas.height = h;
+            const ctx = canvas.getContext("2d");
+            ctx.drawImage(img, 0, 0, w, h);
+
+            const dataUrl = canvas.toDataURL("image/jpeg", 0.9);
+            const captureId = Date.now().toString() + "_" + Math.random().toString(36).slice(2, 8);
+
+            sendMessage("streamlit:setComponentValue", {
+              value: { data_url: dataUrl, capture_id: captureId },
+              dataType: "json",
+            });
+          } finally {
+            URL.revokeObjectURL(objectUrl);
+            camInput.value = "";
+            camBtn.classList.remove("busy");
+            camBtnText.textContent = labelText;
+          }
+        };
+        img.onerror = function () {
+          URL.revokeObjectURL(objectUrl);
+          camInput.value = "";
+          camBtn.classList.remove("busy");
+          camBtnText.textContent = labelText;
+        };
+        img.src = objectUrl;
+      }
+
+      camInput.addEventListener("change", function (e) {
+        const file = e.target.files && e.target.files[0];
+        if (!file) return;
+        compressAndSend(file);
+      });
+
+      sendMessage("streamlit:componentReady", { apiVersion: 1 });
+      updateHeight();
+    })();
+  </script>
+</body>
+</html>
