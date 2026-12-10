@@ -10,6 +10,7 @@ import pandas as pd
 import streamlit as st
 
 import sheets_repo as repo
+from components.rear_camera import rear_camera_input
 from i18n import bi
 from utils import decode_barcode_from_image, itf_to_jan13, normalize_jan, to_int
 
@@ -105,12 +106,11 @@ def render_tab_inventory(lang: str) -> None:
     # ==========================================================
     st.markdown(f"### {bi(lang, '掃描條碼', 'バーコードスキャン')}")
     scan_counter_key = f"scan_counter_{selected_sheet}"
-    cam_counter_key = f"t4_cam_counter_{selected_sheet}"
+    cam_last_id_key = f"t4_last_cam_id_{selected_sheet}"
     cam_jan_key = f"t4_cam_scanned_jan_{selected_sheet}"
+    cam_warn_key = f"t4_cam_warn_{selected_sheet}"
     if scan_counter_key not in st.session_state:
         st.session_state[scan_counter_key] = 0
-    if cam_counter_key not in st.session_state:
-        st.session_state[cam_counter_key] = 0
     if cam_jan_key not in st.session_state:
         st.session_state[cam_jan_key] = ""
 
@@ -124,34 +124,41 @@ def render_tab_inventory(lang: str) -> None:
         st.session_state[cam_jan_key] = ""
 
     use_camera_t4 = st.toggle(
-        bi(lang, "📷 使用手機相機掃條碼（支援 iPhone）", "📷 スマホカメラでバーコード読取（iPhone対応）"),
+        bi(lang, "📷 使用手機後鏡頭掃條碼（支援 iPhone）", "📷 スマホ背面カメラでバーコード読取（iPhone対応）"),
         key=f"t4_use_camera_{selected_sheet}",
     )
     if use_camera_t4:
-        cam_img_t4 = st.camera_input(
-            bi(
+        cam_result_t4 = rear_camera_input(
+            label=bi(lang, "📷 開啟後鏡頭拍條碼", "📷 背面カメラでバーコードを撮影"),
+            hint=bi(
                 lang,
-                "請將條碼橫向對準畫面拍照（距離約 15 公分，支援 JAN / 14碼 ITF）",
-                "バーコードを横向きに合わせて撮影してください（約15cm、JAN / ITF対応）",
+                "提示：直接喚起手機原生後鏡頭（可開閃光燈），條碼橫放、距離約 15 公分對焦後點「使用照片」。",
+                "ヒント：スマホ標準の背面カメラを起動します（ライト可）。バーコードを横向き・約15cm離して撮影してください。",
             ),
-            key=f"t4_cam_{selected_sheet}_{st.session_state[cam_counter_key]}",
+            processing_text=bi(lang, "辨識條碼中...", "バーコード読取中..."),
+            key=f"t4_rear_cam_{selected_sheet}",
         )
-        if cam_img_t4 is not None:
-            decoded_t4, decode_err_t4 = decode_barcode_from_image(cam_img_t4)
-            if decode_err_t4:
-                st.error(decode_err_t4)
-            elif not decoded_t4:
-                st.warning(
-                    bi(
+        if cam_result_t4 is not None:
+            cam_img_t4, capture_id_t4 = cam_result_t4
+            if capture_id_t4 != st.session_state.get(cam_last_id_key):
+                st.session_state[cam_last_id_key] = capture_id_t4
+                decoded_t4, decode_err_t4 = decode_barcode_from_image(cam_img_t4)
+                if decode_err_t4:
+                    st.session_state[cam_warn_key] = decode_err_t4
+                elif not decoded_t4:
+                    st.session_state[cam_warn_key] = bi(
                         lang,
-                        "未能辨識到條碼，請保持條碼清晰、拉開約 15 公分對焦後點擊「Clear photo」重新拍攝。",
-                        "バーコードを読み取れませんでした。約15cm離してピントを合わせ、「Clear photo」を押して再撮影してください。",
+                        "未能辨識到條碼，請保持條碼清晰、拉開約 15 公分對焦（暗處可開閃光燈）再重拍一次。",
+                        "バーコードを読み取れませんでした。約15cm離してピントを合わせ、もう一度撮影してください。",
                     )
-                )
-            else:
-                st.session_state[cam_jan_key] = decoded_t4
-                st.session_state[cam_counter_key] += 1
-                st.rerun()
+                else:
+                    st.session_state[cam_warn_key] = ""
+                    st.session_state[cam_jan_key] = decoded_t4
+                    st.rerun()
+
+        if st.session_state.get(cam_warn_key):
+            st.warning(st.session_state[cam_warn_key])
+            st.session_state[cam_warn_key] = ""
 
     active_scan_raw = scan_input.strip() or str(st.session_state.get(cam_jan_key, "")).strip()
 
