@@ -258,7 +258,19 @@ def decode_barcode_from_image(image_file: Any) -> Tuple[Optional[str], Optional[
     except Exception:
         gray = None
 
-    # 第 3 輪：高解析度手機照片適度縮圖再辨識（降低雜訊與輕微失焦影響）
+    # 第 3 輪：裁切畫面中央對準框區域（排除包裝周圍雜訊文字干擾）
+    try:
+        base_img = gray if gray is not None else img
+        w, h = base_img.size
+        crop_box = (int(w * 0.05), int(h * 0.18), int(w * 0.95), int(h * 0.82))
+        cropped = base_img.crop(crop_box)
+        best = _pick_best_barcode_text(zxingcpp.read_barcodes(cropped))
+        if best:
+            return best, None
+    except Exception:
+        pass
+
+    # 第 4 輪：高解析度手機照片適度縮圖再辨識（降低雜訊與輕微失焦影響）
     try:
         if img.width > 1200:
             ratio = 1000.0 / float(img.width)
