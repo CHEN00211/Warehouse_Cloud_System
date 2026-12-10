@@ -5,3 +5,4 @@ oauth2client
 openpyxl
 Pillow
 zxing-cpp
+streamlit-back-camera-input
