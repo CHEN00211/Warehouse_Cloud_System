@@ -18,6 +18,97 @@ from views.tab_upload import render_tab_upload
 st.set_page_config(page_title="到貨驗收系統", layout="wide")
 
 
+def _inject_mobile_friendly_css() -> None:
+    """優化手機 / PDA 觸控體驗：縮小頂部留白、加大按鈕與表單操作區、膠囊導覽樣式。"""
+    st.markdown(
+        """
+        <style>
+        /* 縮小主畫面頂部與左右留白，手機一打開即見核心操作區 */
+        .block-container {
+            padding-top: 1.2rem !important;
+            padding-bottom: 2.5rem !important;
+            padding-left: 1rem !important;
+            padding-right: 1rem !important;
+        }
+        /* 精簡主標題字距 */
+        h1 {
+            font-size: 1.55rem !important;
+            margin-bottom: 0.4rem !important;
+            padding-top: 0 !important;
+        }
+        h2, h3 {
+            margin-top: 0.4rem !important;
+            margin-bottom: 0.4rem !important;
+        }
+        /* 按鈕符合 44px 觸控標準，單手好按不誤觸 */
+        div.stButton > button,
+        div.stDownloadButton > button {
+            min-height: 44px !important;
+            font-weight: 600 !important;
+            border-radius: 8px !important;
+        }
+        /* 輸入框高度加大，方便手機點選與 PDA 確認焦點 */
+        div[data-testid="stTextInput"] input,
+        div[data-testid="stNumberInput"] input {
+            min-height: 42px !important;
+            font-size: 16px !important;
+        }
+        /* 頂部水平導覽 Radio 改為清晰膠囊分段樣式 */
+        div[role="radiogroup"][aria-orientation="horizontal"] {
+            gap: 8px !important;
+            flex-wrap: wrap !important;
+        }
+        div[role="radiogroup"][aria-orientation="horizontal"] > label {
+            border: 1px solid rgba(128, 128, 128, 0.35);
+            border-radius: 8px;
+            padding: 8px 14px !important;
+            margin-right: 0 !important;
+            min-height: 42px;
+            display: inline-flex;
+            align-items: center;
+        }
+        /* 精簡資訊摘要卡片 */
+        .wh-summary-bar {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px 18px;
+            padding: 10px 14px;
+            border-radius: 8px;
+            border: 1px solid rgba(128, 128, 128, 0.25);
+            background-color: rgba(128, 128, 128, 0.08);
+            font-size: 14px;
+            line-height: 1.5;
+            margin-bottom: 8px;
+        }
+        .wh-summary-item strong {
+            font-weight: 600;
+        }
+        .wh-item-title {
+            font-size: 1.05rem;
+            font-weight: 700;
+            margin-bottom: 4px;
+            line-height: 1.4;
+        }
+        .wh-item-meta {
+            font-size: 0.9rem;
+            opacity: 0.82;
+            margin-bottom: 8px;
+        }
+        /* 限制後鏡頭與內建相機預覽尺寸，避免佔滿手機畫面 */
+        iframe[title*="back_camera_input"] {
+            max-width: 340px !important;
+            max-height: 230px !important;
+            border-radius: 10px !important;
+        }
+        div[data-testid="stCameraInput"] {
+            max-width: 340px !important;
+        }
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
 def _install_clear_cache_guard() -> None:
     """
     防止 PDA 刷條碼焦點不在輸入框時誤觸 Streamlit 的 'C' (Clear caches) 快捷鍵。
@@ -101,39 +192,39 @@ def get_manifest_orders(force_refresh: bool = False, show_spinner: bool = True) 
                     st.error(f"雲端同步失敗，請稍後重試：{err}")
             elif show_spinner:
                 st.warning(
-                    "⚠️ 偵測到 Google 雲端流量繁忙，已暫時維持目前快取資料，可稍後再按刷新按鈕。"
+                    "偵測到 Google 雲端流量繁忙，已暫時維持目前快取資料，可稍後再按刷新按鈕。"
                 )
 
     return st.session_state["manifest_orders_cache"]
 
 
 def main() -> None:
+    _inject_mobile_friendly_css()
     _install_clear_cache_guard()
 
-    # 語系切換
+    # 語系與系統維護操作收進側邊欄，讓手機主畫面空間最大化
     if "lang" not in st.session_state:
         st.session_state["lang"] = "zh"
 
-    lang_choice = st.sidebar.selectbox(
-        "Language / 語言切換",
-        ["繁體中文", "日本語"],
-        index=0 if st.session_state["lang"] == "zh" else 1,
-        key="sidebar_lang_select",
-    )
-    lang = "zh" if lang_choice == "繁體中文" else "ja"
-    st.session_state["lang"] = lang
-    t = get_texts(lang)
+    with st.sidebar:
+        lang_choice = st.selectbox(
+            "Language / 語言切換",
+            ["繁體中文", "日本語"],
+            index=0 if st.session_state["lang"] == "zh" else 1,
+            key="sidebar_lang_select",
+        )
+        lang = "zh" if lang_choice == "繁體中文" else "ja"
+        st.session_state["lang"] = lang
+        t = get_texts(lang)
 
-    st.title(t["title"])
-
-    # 全域重新同步按鈕
-    col_reboot, _ = st.columns([1, 3])
-    with col_reboot:
-        if st.button(f"Reboot App / {t['reboot_btn']}", key="btn_global_reboot"):
+        st.markdown("---")
+        if st.button(f"Reboot / {t['reboot_btn']}", key="btn_global_reboot", use_container_width=True):
             st.cache_data.clear()
             st.cache_resource.clear()
             st.session_state.clear()
             st.rerun()
+
+    st.title(t["title"])
 
     # 主導航列（以穩定內部鍵值切換，避免語系切換時跑回第一頁）
     tab_labels = {
@@ -147,6 +238,7 @@ def main() -> None:
         format_func=lambda key: tab_labels[key],
         key="nav_radio_slot",
         horizontal=True,
+        label_visibility="collapsed",
     )
 
     st.markdown("---")
