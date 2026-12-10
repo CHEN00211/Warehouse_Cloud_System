@@ -46,16 +46,6 @@ DEFAULT_MANIFEST_HEADERS = [
 
 DEFAULT_ARCHIVE_HEADERS = list(DEFAULT_MANIFEST_HEADERS)
 
-DEFAULT_INVENTORY_HEADERS = [
-    "jan_code",
-    "name_ja",
-    "lot_no",
-    "expiry",
-    "stock",
-    "actual_cases",
-    "pcs_per_case",
-]
-
 DEFAULT_TAB4_HEADERS = [
     "sheet_id",
     "operator",
@@ -95,16 +85,6 @@ MANIFEST_HEADER_ALIASES: Dict[str, List[str]] = {
     "is_sub_row": ["is_sub_row", "是否為副行", "副行"],
     "parent_jan": ["parent_jan", "主行JAN", "親JAN"],
     "archived_order": ["archived_order", "是否結案", "歷史存檔"],
-}
-
-INVENTORY_HEADER_ALIASES: Dict[str, List[str]] = {
-    "jan_code": ["jan_code", "JAN條碼", "JAN 條碼", "JAN碼", "JAN Code"],
-    "name_ja": ["name_ja", "商品名稱", "商品名", "品名"],
-    "lot_no": ["lot_no", "Lot批次", "Lot 批次", "批次", "ロット番号", "ロット"],
-    "expiry": ["expiry", "有效期限", "效期", "賞味期限", "期限"],
-    "stock": ["stock", "庫存數量", "庫存", "實到數量", "數量"],
-    "actual_cases": ["actual_cases", "實到箱數", "箱數", "ケース数"],
-    "pcs_per_case": ["pcs_per_case", "箱入數", "入數", "入数"],
 }
 
 TAB4_HEADER_ALIASES: Dict[str, List[str]] = {
@@ -562,7 +542,6 @@ def save_receiving_verification(
     安全回寫單一品項的驗收結果：
     1. 即時重讀 Manifest，精準定位該 (order_no, jan_code) 的主列與既有副列。
     2. 只用 batch_update 覆寫該品項的列，新增加的 Lot 副列用 append_rows 追加。
-    3. 僅將本次點收的項目追加至 Inventory 工作表，絕不清空舊庫存。
     """
     if not validated_rows:
         raise ValueError("驗收資料不可為空")
@@ -694,31 +673,6 @@ def save_receiving_verification(
     _safe_batch_update(sheet, batch_updates)
     if rows_to_append:
         _safe_append_rows(sheet, rows_to_append, value_input_option="RAW")
-
-    # 3. 追加本次點收紀錄至 Inventory 工作表（絕不清空既有庫存）
-    inv_sheet = get_google_sheet("Inventory")
-    inv_all_values = _with_retry(inv_sheet.get_all_values)
-    inv_headers, inv_col_map = _ensure_headers(
-        inv_sheet,
-        inv_all_values,
-        DEFAULT_INVENTORY_HEADERS,
-        INVENTORY_HEADER_ALIASES,
-    )
-    inv_rows_to_append: List[List[str]] = []
-    product_name = base_info_record["name_ja"]
-    for v_row in validated_rows:
-        inv_record = {
-            "jan_code": target_jan,
-            "name_ja": product_name,
-            "lot_no": v_row["lot"],
-            "expiry": v_row["expiry"],
-            "stock": to_int(v_row["actual"], 0),
-            "actual_cases": to_int(v_row["cases"], 0),
-            "pcs_per_case": to_int(v_row["pcs_per_case"], 0),
-        }
-        inv_rows_to_append.append(_dict_to_sheet_row(inv_record, inv_headers, inv_col_map))
-
-    _safe_append_rows(inv_sheet, inv_rows_to_append, value_input_option="RAW")
 
 
 def archive_manifest_order(order_no: str) -> int:
