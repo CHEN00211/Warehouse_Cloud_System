@@ -200,6 +200,7 @@ def render_tab_receiving(
         key=f"tab2_use_camera_{selected_order}",
     )
     if use_camera:
+        cam_status_slot = st.empty()
         last_cam_id_key = f"tab2_last_cam_id_{selected_order}"
         cam_result = rear_camera_input(
             label=bi(lang, "拍照掃碼", "撮影して読取"),
@@ -222,8 +223,8 @@ def render_tab_receiving(
                 elif not decoded_barcode:
                     st.session_state.pda_cam_warning = bi(
                         lang,
-                        "未能辨識到條碼，請保持條碼清晰、拉開約 15 公分對焦（暗處可開閃光燈）再重拍一次。",
-                        "バーコードを読み取れませんでした。約15cm離してピントを合わせ、もう一度撮影してください。",
+                        "已收到照片，但未能辨識到條碼。請讓條碼水平對準紅線、距離約 15～20 公分後重拍。",
+                        "写真を受信しましたがバーコードを読み取れませんでした。赤線に水平に合わせ約15〜20cm離して再撮影してください。",
                     )
                 else:
                     st.session_state.pda_cam_warning = ""
@@ -231,7 +232,7 @@ def render_tab_receiving(
                     st.rerun()
 
         if st.session_state.get("pda_cam_warning"):
-            st.warning(st.session_state["pda_cam_warning"])
+            cam_status_slot.warning(st.session_state["pda_cam_warning"])
             st.session_state["pda_cam_warning"] = ""
 
     if st.session_state.get("pda_current_verified_jan") == "ERROR_NOT_FOUND":
@@ -558,4 +559,3 @@ def render_tab_receiving(
                 st.error(f"{bi(lang, '結案歸檔失敗', 'アーカイブ失敗')}: {err}")
     else:
         st.info(bi(lang, "無符合目前過濾條件的項目。", "該当する項目がありません。"))
-
