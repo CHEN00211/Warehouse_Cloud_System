@@ -11,7 +11,7 @@ import streamlit as st
 
 import sheets_repo as repo
 from i18n import bi
-from utils import itf_to_jan13, normalize_jan, to_int
+from utils import decode_barcode_from_image, itf_to_jan13, normalize_jan, to_int
 
 
 def _get_tab4_data(force_refresh: bool = False) -> Dict[str, Any]:
@@ -101,12 +101,18 @@ def render_tab_inventory(lang: str) -> None:
     )
 
     # ==========================================================
-    # PDA 條碼掃描盤點
+    # PDA 條碼掃描盤點 + iPhone / 手機相機拍照掃碼
     # ==========================================================
     st.markdown(f"### {bi(lang, '掃描條碼', 'バーコードスキャン')}")
     scan_counter_key = f"scan_counter_{selected_sheet}"
+    cam_counter_key = f"t4_cam_counter_{selected_sheet}"
+    cam_jan_key = f"t4_cam_scanned_jan_{selected_sheet}"
     if scan_counter_key not in st.session_state:
         st.session_state[scan_counter_key] = 0
+    if cam_counter_key not in st.session_state:
+        st.session_state[cam_counter_key] = 0
+    if cam_jan_key not in st.session_state:
+        st.session_state[cam_jan_key] = ""
 
     scan_input_key = f"pda_box_{selected_sheet}_{st.session_state[scan_counter_key]}"
     scan_input = st.text_input(
@@ -114,8 +120,52 @@ def render_tab_inventory(lang: str) -> None:
         key=scan_input_key,
     )
 
-    if scan_input:
-        scanned_jan = normalize_jan(itf_to_jan13(scan_input))
+    if scan_input.strip():
+        st.session_state[cam_jan_key] = ""
+
+    use_camera_t4 = st.toggle(
+        bi(lang, "📷 使用手機相機掃條碼（支援 iPhone）", "📷 スマホカメラでバーコード読取（iPhone対応）"),
+        key=f"t4_use_camera_{selected_sheet}",
+    )
+    if use_camera_t4:
+        cam_img_t4 = st.camera_input(
+            bi(
+                lang,
+                "請將條碼橫向對準畫面拍照（距離約 15 公分，支援 JAN / 14碼 ITF）",
+                "バーコードを横向きに合わせて撮影してください（約15cm、JAN / ITF対応）",
+            ),
+            key=f"t4_cam_{selected_sheet}_{st.session_state[cam_counter_key]}",
+        )
+        if cam_img_t4 is not None:
+            decoded_t4, decode_err_t4 = decode_barcode_from_image(cam_img_t4)
+            if decode_err_t4:
+                st.error(decode_err_t4)
+            elif not decoded_t4:
+                st.warning(
+                    bi(
+                        lang,
+                        "未能辨識到條碼，請保持條碼清晰、拉開約 15 公分對焦後點擊「Clear photo」重新拍攝。",
+                        "バーコードを読み取れませんでした。約15cm離してピントを合わせ、「Clear photo」を押して再撮影してください。",
+                    )
+                )
+            else:
+                st.session_state[cam_jan_key] = decoded_t4
+                st.session_state[cam_counter_key] += 1
+                st.rerun()
+
+    active_scan_raw = scan_input.strip() or str(st.session_state.get(cam_jan_key, "")).strip()
+
+    if active_scan_raw:
+        scanned_jan = normalize_jan(itf_to_jan13(active_scan_raw))
+        if st.session_state.get(cam_jan_key):
+            col_cam_info, col_cam_clear = st.columns([4, 1])
+            with col_cam_info:
+                st.caption(bi(lang, f"📷 相機辨識條碼：{scanned_jan}", f"📷 カメラ読取バーコード：{scanned_jan}"))
+            with col_cam_clear:
+                if st.button(bi(lang, "清除條碼", "クリア"), key=f"t4_clear_cam_jan_{selected_sheet}", use_container_width=True):
+                    st.session_state[cam_jan_key] = ""
+                    st.rerun()
+
         all_matches_indices: List[int] = []
         for idx, item in enumerate(inventory_list):
             item_jan = normalize_jan(item.get("jan_code", ""))
@@ -208,6 +258,7 @@ def render_tab_inventory(lang: str) -> None:
                         inventory_list[idx_key]["is_counted"] = True
 
                     st.session_state[scan_counter_key] += 1
+                    st.session_state[cam_jan_key] = ""
                     st.session_state["t4_success_msg"] = bi(
                         lang,
                         "條碼資料已確認更新！",
