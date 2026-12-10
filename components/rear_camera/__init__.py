@@ -1,66 +1,81 @@
-"""強制喚起手機後鏡頭即時預覽的 Streamlit 自訂元件（支援 iPhone Safari / Chrome / Android）。"""
+"""後鏡頭相機輸入封裝：使用官方 SDK 編譯的 streamlit-back-camera-input，並自動相容回傳型別。"""
 
 from __future__ import annotations
 
 import base64
+import hashlib
 import io
-import json
-import os
-from typing import Optional, Tuple
+from typing import Any, Optional, Tuple
 
-import streamlit.components.v1 as components
+import streamlit as st
 
-_CURRENT_DIR = os.path.dirname(os.path.abspath(__file__))
-_FRONTEND_DIR = os.path.join(_CURRENT_DIR, "frontend")
+try:
+    from streamlit_back_camera_input import back_camera_input as _pkg_back_camera_input
+except ImportError:
+    _pkg_back_camera_input = None
 
-_rear_camera_component = components.declare_component(
-    "rear_camera_input",
-    path=_FRONTEND_DIR,
-)
+
+def _normalize_image_bytes(raw: Any) -> Optional[bytes]:
+    """將不同相機元件回傳格式（BytesIO / UploadedFile / bytes / base64 字串）統一轉為 bytes。"""
+    if raw is None:
+        return None
+    if isinstance(raw, (bytes, bytearray)):
+        return bytes(raw)
+    if hasattr(raw, "getvalue"):
+        try:
+            data = raw.getvalue()
+            if isinstance(data, (bytes, bytearray)):
+                return bytes(data)
+        except Exception:
+            pass
+    if hasattr(raw, "read"):
+        try:
+            if hasattr(raw, "seek"):
+                raw.seek(0)
+            data = raw.read()
+            if isinstance(data, (bytes, bytearray)):
+                return bytes(data)
+        except Exception:
+            pass
+    if isinstance(raw, str):
+        text = raw.strip()
+        if not text:
+            return None
+        payload = text.split(",", 1)[1] if "," in text else text
+        try:
+            return base64.b64decode(payload)
+        except Exception:
+            return None
+    return None
 
 
 def rear_camera_input(
-    label: str,
+    label: str = "拍照掃碼",
     hint: str = "",
     processing_text: str = "辨識中...",
     flip_label: str = "切換鏡頭",
     key: Optional[str] = None,
 ) -> Optional[Tuple[io.BytesIO, str]]:
     """
-    渲染預設開啟後鏡頭（environment）的網頁內即時相機預覽元件。
-    成功拍照並回傳時，回傳 `(BytesIO 影像檔, 唯一 capture_id)`；尚未拍照回傳 `None`。
+    渲染預設開啟後鏡頭的即時相機輸入。
+    成功取得影像時回傳 `(BytesIO, md5_capture_id)`；尚未拍照回傳 `None`。
     """
-    result = _rear_camera_component(
-        label=label,
-        hint=hint,
-        processing_text=processing_text,
-        flip_label=flip_label,
-        default=None,
-        key=key,
-    )
-    if result is None:
+    _ = (processing_text, flip_label)
+    if hint:
+        st.caption(hint)
+
+    if _pkg_back_camera_input is not None:
+        raw_result = _pkg_back_camera_input(key=key)
+    else:
+        st.info("尚未安裝 streamlit-back-camera-input，暫時使用內建相機。")
+        raw_result = st.camera_input(label, key=f"{key}_fallback" if key else None)
+
+    img_bytes = _normalize_image_bytes(raw_result)
+    if not img_bytes:
         return None
 
-    if isinstance(result, str):
-        try:
-            result = json.loads(result)
-        except Exception:
-            return None
-
-    if not isinstance(result, dict):
-        return None
-
-    data_url = result.get("data_url")
-    capture_id = str(result.get("capture_id", "")).strip()
-    if not data_url or not capture_id or "," not in str(data_url):
-        return None
-
-    try:
-        _, b64_payload = str(data_url).split(",", 1)
-        raw_bytes = base64.b64decode(b64_payload)
-        buf = io.BytesIO(raw_bytes)
-        buf.seek(0)
-        return buf, capture_id
-    except Exception:
-        return None
+    capture_id = hashlib.md5(img_bytes).hexdigest()
+    buf = io.BytesIO(img_bytes)
+    buf.seek(0)
+    return buf, capture_id
 
