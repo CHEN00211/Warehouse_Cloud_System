@@ -71,3 +71,4 @@ def outbound_product(jan_code: str, update: InventoryUpdate):
         "message": f"商品【{inventory[jan_code]['name']}】出貨成功",
         "new_count": inventory[jan_code]["count"]
     }
+
