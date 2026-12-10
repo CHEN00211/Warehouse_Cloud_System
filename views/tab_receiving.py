@@ -9,12 +9,20 @@ import streamlit as st
 
 import sheets_repo as repo
 from i18n import bi, get_texts
-from utils import VERIFIED_STATUSES, itf_to_jan13, normalize_jan, parse_expiry_date, to_int
+from utils import (
+    VERIFIED_STATUSES,
+    decode_barcode_from_image,
+    itf_to_jan13,
+    normalize_jan,
+    parse_expiry_date,
+    to_int,
+)
 
 
 def _init_pda_state() -> None:
     defaults = {
         "pda_key": 0,
+        "pda_cam_key": 0,
         "pda_current_verified_jan": "",
         "pda_temp_name_ja": "",
         "pda_temp_expected_count": 0,
@@ -144,36 +152,40 @@ def render_tab_receiving(
     st.markdown("---")
 
     # ==========================================================
-    # PDA 盲刷通道
+    # PDA 盲刷通道 + iPhone / 手機相機拍照掃碼
     # ==========================================================
+    def _process_scanned_barcode(raw_barcode: str, allow_spinner: bool = False) -> None:
+        target_jan = normalize_jan(itf_to_jan13(raw_barcode))
+        if not target_jan:
+            return
+
+        order_rows_for_lookup = current_rows
+        matched_main = _find_main_row_for_jan(order_rows_for_lookup, target_jan)
+
+        # 若快取找不到，嘗試重抓一次雲端，避免漏掉剛新增的品項
+        if matched_main is None:
+            refreshed = get_manifest_orders(True, allow_spinner)
+            order_rows_for_lookup = refreshed.get(selected_order, {}).get("rows", [])
+            matched_main = _find_main_row_for_jan(order_rows_for_lookup, target_jan)
+
+        if matched_main is not None:
+            pcs_val = to_int(matched_main.get("pcs_per_case", 1), 1)
+            st.session_state.pda_current_verified_jan = target_jan
+            st.session_state.pda_temp_name_ja = matched_main.get("name_ja", "-")
+            st.session_state.pda_temp_expected_count = to_int(matched_main.get("expected_count", 0), 0)
+            st.session_state.pda_temp_pcs_per_case = pcs_val if pcs_val > 0 else 1
+            st.session_state.pda_show_dup_warning = _is_jan_verified(order_rows_for_lookup, target_jan)
+            st.session_state.pda_error_msg = ""
+        else:
+            st.session_state.pda_current_verified_jan = "ERROR_NOT_FOUND"
+            st.session_state.pda_error_msg = f"{t['jan_not_found']} ({target_jan})"
+            st.session_state.pda_show_dup_warning = False
+
     def handle_pda_scan() -> None:
         current_key = f"pda_input_slot_{selected_order}_{st.session_state.pda_key}"
         raw_input = str(st.session_state.get(current_key, "")).strip()
-        target_jan = normalize_jan(itf_to_jan13(raw_input))
-
-        if target_jan:
-            order_rows_for_lookup = current_rows
-            matched_main = _find_main_row_for_jan(order_rows_for_lookup, target_jan)
-
-            # 若快取找不到，嘗試重抓一次雲端，避免漏掉剛新增的品項
-            if matched_main is None:
-                refreshed = get_manifest_orders(True, False)
-                order_rows_for_lookup = refreshed.get(selected_order, {}).get("rows", [])
-                matched_main = _find_main_row_for_jan(order_rows_for_lookup, target_jan)
-
-            if matched_main is not None:
-                pcs_val = to_int(matched_main.get("pcs_per_case", 1), 1)
-                st.session_state.pda_current_verified_jan = target_jan
-                st.session_state.pda_temp_name_ja = matched_main.get("name_ja", "-")
-                st.session_state.pda_temp_expected_count = to_int(matched_main.get("expected_count", 0), 0)
-                st.session_state.pda_temp_pcs_per_case = pcs_val if pcs_val > 0 else 1
-                st.session_state.pda_show_dup_warning = _is_jan_verified(order_rows_for_lookup, target_jan)
-                st.session_state.pda_error_msg = ""
-            else:
-                st.session_state.pda_current_verified_jan = "ERROR_NOT_FOUND"
-                st.session_state.pda_error_msg = t["jan_not_found"]
-                st.session_state.pda_show_dup_warning = False
-
+        if raw_input:
+            _process_scanned_barcode(raw_input, allow_spinner=False)
         st.session_state.pda_key += 1
 
     st.text_input(
@@ -181,6 +193,36 @@ def render_tab_receiving(
         key=f"pda_input_slot_{selected_order}_{st.session_state.pda_key}",
         on_change=handle_pda_scan,
     )
+
+    use_camera = st.toggle(
+        bi(lang, "📷 使用手機相機掃條碼（支援 iPhone）", "📷 スマホカメラでバーコード読取（iPhone対応）"),
+        key=f"tab2_use_camera_{selected_order}",
+    )
+    if use_camera:
+        camera_img = st.camera_input(
+            bi(
+                lang,
+                "請將條碼橫向對準畫面拍照（距離約 15 公分，支援 JAN / 14碼 ITF）",
+                "バーコードを横向きに合わせて撮影してください（約15cm、JAN / ITF対応）",
+            ),
+            key=f"tab2_cam_{selected_order}_{st.session_state.pda_cam_key}",
+        )
+        if camera_img is not None:
+            decoded_barcode, decode_err = decode_barcode_from_image(camera_img)
+            if decode_err:
+                st.error(decode_err)
+            elif not decoded_barcode:
+                st.warning(
+                    bi(
+                        lang,
+                        "未能辨識到條碼，請保持條碼清晰、拉開約 15 公分對焦後點擊「Clear photo」重新拍攝。",
+                        "バーコードを読み取れませんでした。約15cm離してピントを合わせ、「Clear photo」を押して再撮影してください。",
+                    )
+                )
+            else:
+                _process_scanned_barcode(decoded_barcode, allow_spinner=True)
+                st.session_state.pda_cam_key += 1
+                st.rerun()
 
     if st.session_state.get("pda_current_verified_jan") == "ERROR_NOT_FOUND":
         st.error(st.session_state.pda_error_msg.replace("！", ""))
@@ -506,3 +548,4 @@ def render_tab_receiving(
                 st.error(f"{bi(lang, '結案歸檔失敗', 'アーカイブ失敗')}: {err}")
     else:
         st.info(bi(lang, "無符合目前過濾條件的項目。", "該当する項目がありません。"))
+
