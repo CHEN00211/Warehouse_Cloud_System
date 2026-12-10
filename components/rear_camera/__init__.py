@@ -78,4 +78,3 @@ def rear_camera_input(
     buf = io.BytesIO(img_bytes)
     buf.seek(0)
     return buf, capture_id
-
