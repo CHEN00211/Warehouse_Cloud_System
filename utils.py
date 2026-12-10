@@ -207,3 +207,70 @@ def read_normalized_csv(uploaded_file: Any, alias_map: Dict[str, str]) -> pd.Dat
     cleaned_cols = [str(col).replace("\ufeff", "").strip() for col in df.columns]
     df.columns = [alias_map.get(col, col) for col in cleaned_cols]
     return df
+
+
+def _pick_best_barcode_text(results: Any) -> Optional[str]:
+    """從 zxingcpp 辨識結果中優先挑出純數字商品條碼（JAN/ITF/UPC），否則取第一筆。"""
+    if not results:
+        return None
+    texts = [str(r.text).strip() for r in results if getattr(r, "text", None)]
+    texts = [t for t in texts if t]
+    if not texts:
+        return None
+    for text in texts:
+        if text.isdigit() and len(text) in (8, 12, 13, 14):
+            return text
+    return texts[0]
+
+
+def decode_barcode_from_image(image_file: Any) -> Tuple[Optional[str], Optional[str]]:
+    """
+    從手機相機拍攝的影像中辨識一維/二維條碼（支援 JAN-13、14 碼 ITF 等）。
+    回傳 (decoded_text, error_message)：
+      - 成功：(barcode_str, None)
+      - 照片中未辨識到條碼：(None, None)
+      - 套件未安裝或影像讀取異常：(None, error_msg)
+    """
+    try:
+        from PIL import Image, ImageOps
+        import zxingcpp
+    except ImportError as err:
+        return None, f"缺少條碼辨識套件（請確認 requirements.txt 已安裝 Pillow 與 zxing-cpp）: {err}"
+
+    try:
+        if hasattr(image_file, "seek"):
+            image_file.seek(0)
+        img = ImageOps.exif_transpose(Image.open(image_file))
+    except Exception as err:
+        return None, f"無法讀取相機影像: {err}"
+
+    # 第 1 輪：原圖直接辨識
+    best = _pick_best_barcode_text(zxingcpp.read_barcodes(img))
+    if best:
+        return best, None
+
+    # 第 2 輪：灰階 + 自動對比強化（改善反光或低對比一維條碼）
+    try:
+        gray = ImageOps.autocontrast(img.convert("L"))
+        best = _pick_best_barcode_text(zxingcpp.read_barcodes(gray))
+        if best:
+            return best, None
+    except Exception:
+        gray = None
+
+    # 第 3 輪：高解析度手機照片適度縮圖再辨識（降低雜訊與輕微失焦影響）
+    try:
+        if img.width > 1200:
+            ratio = 1000.0 / float(img.width)
+            resized = (gray if gray is not None else img).resize(
+                (1000, max(1, int(img.height * ratio)))
+            )
+            best = _pick_best_barcode_text(zxingcpp.read_barcodes(resized))
+            if best:
+                return best, None
+    except Exception:
+        pass
+
+    return None, None
+
+
