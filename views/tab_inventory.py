@@ -128,6 +128,7 @@ def render_tab_inventory(lang: str) -> None:
         key=f"t4_use_camera_{selected_sheet}",
     )
     if use_camera_t4:
+        cam_status_slot_t4 = st.empty()
         cam_result_t4 = rear_camera_input(
             label=bi(lang, "拍照掃碼", "撮影して読取"),
             hint=bi(
@@ -149,8 +150,8 @@ def render_tab_inventory(lang: str) -> None:
                 elif not decoded_t4:
                     st.session_state[cam_warn_key] = bi(
                         lang,
-                        "未能辨識到條碼，請保持條碼清晰、拉開約 15 公分對焦（暗處可開閃光燈）再重拍一次。",
-                        "バーコードを読み取れませんでした。約15cm離してピントを合わせ、もう一度撮影してください。",
+                        "已收到照片，但未能辨識到條碼。請讓條碼水平對準紅線、距離約 15～20 公分後重拍。",
+                        "写真を受信しましたがバーコードを読み取れませんでした。赤線に水平に合わせ約15〜20cm離して再撮影してください。",
                     )
                 else:
                     st.session_state[cam_warn_key] = ""
@@ -158,7 +159,7 @@ def render_tab_inventory(lang: str) -> None:
                     st.rerun()
 
         if st.session_state.get(cam_warn_key):
-            st.warning(st.session_state[cam_warn_key])
+            cam_status_slot_t4.warning(st.session_state[cam_warn_key])
             st.session_state[cam_warn_key] = ""
 
     active_scan_raw = scan_input.strip() or str(st.session_state.get(cam_jan_key, "")).strip()
@@ -344,3 +345,4 @@ def render_tab_inventory(lang: str) -> None:
             mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
             key=f"inv_excel_download_t4_{selected_sheet}",
         )
+
