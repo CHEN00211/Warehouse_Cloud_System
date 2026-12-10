@@ -21,17 +21,19 @@ _rear_camera_component = components.declare_component(
 def rear_camera_input(
     label: str,
     hint: str = "",
-    processing_text: str = "處理照片中...",
+    processing_text: str = "辨識中...",
+    flip_label: str = "切換鏡頭",
     key: Optional[str] = None,
 ) -> Optional[Tuple[io.BytesIO, str]]:
     """
-    渲染「後鏡頭拍照」按鈕。
+    渲染預設開啟後鏡頭（environment）的網頁內即時相機預覽元件。
     成功拍照並回傳時，回傳 `(BytesIO 影像檔, 唯一 capture_id)`；尚未拍照回傳 `None`。
     """
     result = _rear_camera_component(
         label=label,
         hint=hint,
         processing_text=processing_text,
+        flip_label=flip_label,
         default=None,
         key=key,
     )
@@ -51,3 +53,4 @@ def rear_camera_input(
         return buf, capture_id
     except Exception:
         return None
+
