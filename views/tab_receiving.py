@@ -8,6 +8,7 @@ import pandas as pd
 import streamlit as st
 
 import sheets_repo as repo
+from components.rear_camera import rear_camera_input
 from i18n import bi, get_texts
 from utils import (
     VERIFIED_STATUSES,
@@ -22,13 +23,13 @@ from utils import (
 def _init_pda_state() -> None:
     defaults = {
         "pda_key": 0,
-        "pda_cam_key": 0,
         "pda_current_verified_jan": "",
         "pda_temp_name_ja": "",
         "pda_temp_expected_count": 0,
         "pda_temp_pcs_per_case": 1,
         "pda_show_dup_warning": False,
         "pda_error_msg": "",
+        "pda_cam_warning": "",
         "pda_last_selected_order": "",
     }
     for key, val in defaults.items():
@@ -195,34 +196,42 @@ def render_tab_receiving(
     )
 
     use_camera = st.toggle(
-        bi(lang, "📷 使用手機相機掃條碼（支援 iPhone）", "📷 スマホカメラでバーコード読取（iPhone対応）"),
+        bi(lang, "📷 使用手機後鏡頭掃條碼（支援 iPhone）", "📷 スマホ背面カメラでバーコード読取（iPhone対応）"),
         key=f"tab2_use_camera_{selected_order}",
     )
     if use_camera:
-        camera_img = st.camera_input(
-            bi(
+        last_cam_id_key = f"tab2_last_cam_id_{selected_order}"
+        cam_result = rear_camera_input(
+            label=bi(lang, "📷 開啟後鏡頭拍條碼", "📷 背面カメラでバーコードを撮影"),
+            hint=bi(
                 lang,
-                "請將條碼橫向對準畫面拍照（距離約 15 公分，支援 JAN / 14碼 ITF）",
-                "バーコードを横向きに合わせて撮影してください（約15cm、JAN / ITF対応）",
+                "提示：直接喚起手機原生後鏡頭（可開閃光燈），條碼橫放、距離約 15 公分對焦後點「使用照片」。",
+                "ヒント：スマホ標準の背面カメラを起動します（ライト可）。バーコードを横向き・約15cm離して撮影してください。",
             ),
-            key=f"tab2_cam_{selected_order}_{st.session_state.pda_cam_key}",
+            processing_text=bi(lang, "辨識條碼中...", "バーコード読取中..."),
+            key=f"tab2_rear_cam_{selected_order}",
         )
-        if camera_img is not None:
-            decoded_barcode, decode_err = decode_barcode_from_image(camera_img)
-            if decode_err:
-                st.error(decode_err)
-            elif not decoded_barcode:
-                st.warning(
-                    bi(
+        if cam_result is not None:
+            camera_img, capture_id = cam_result
+            if capture_id != st.session_state.get(last_cam_id_key):
+                st.session_state[last_cam_id_key] = capture_id
+                decoded_barcode, decode_err = decode_barcode_from_image(camera_img)
+                if decode_err:
+                    st.session_state.pda_cam_warning = decode_err
+                elif not decoded_barcode:
+                    st.session_state.pda_cam_warning = bi(
                         lang,
-                        "未能辨識到條碼，請保持條碼清晰、拉開約 15 公分對焦後點擊「Clear photo」重新拍攝。",
-                        "バーコードを読み取れませんでした。約15cm離してピントを合わせ、「Clear photo」を押して再撮影してください。",
+                        "未能辨識到條碼，請保持條碼清晰、拉開約 15 公分對焦（暗處可開閃光燈）再重拍一次。",
+                        "バーコードを読み取れませんでした。約15cm離してピントを合わせ、もう一度撮影してください。",
                     )
-                )
-            else:
-                _process_scanned_barcode(decoded_barcode, allow_spinner=True)
-                st.session_state.pda_cam_key += 1
-                st.rerun()
+                else:
+                    st.session_state.pda_cam_warning = ""
+                    _process_scanned_barcode(decoded_barcode, allow_spinner=True)
+                    st.rerun()
+
+        if st.session_state.get("pda_cam_warning"):
+            st.warning(st.session_state["pda_cam_warning"])
+            st.session_state["pda_cam_warning"] = ""
 
     if st.session_state.get("pda_current_verified_jan") == "ERROR_NOT_FOUND":
         st.error(st.session_state.pda_error_msg.replace("！", ""))
