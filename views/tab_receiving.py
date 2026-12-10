@@ -196,19 +196,20 @@ def render_tab_receiving(
     )
 
     use_camera = st.toggle(
-        bi(lang, "📷 使用手機後鏡頭掃條碼（支援 iPhone）", "📷 スマホ背面カメラでバーコード読取（iPhone対応）"),
+        bi(lang, "使用手機後鏡頭掃條碼（支援 iPhone）", "スマホ背面カメラでバーコード読取（iPhone対応）"),
         key=f"tab2_use_camera_{selected_order}",
     )
     if use_camera:
         last_cam_id_key = f"tab2_last_cam_id_{selected_order}"
         cam_result = rear_camera_input(
-            label=bi(lang, "📷 開啟後鏡頭拍條碼", "📷 背面カメラでバーコードを撮影"),
+            label=bi(lang, "拍照掃碼", "撮影して読取"),
             hint=bi(
                 lang,
-                "提示：直接喚起手機原生後鏡頭（可開閃光燈），條碼橫放、距離約 15 公分對焦後點「使用照片」。",
-                "ヒント：スマホ標準の背面カメラを起動します（ライト可）。バーコードを横向き・約15cm離して撮影してください。",
+                "預設後鏡頭：將條碼對準紅線（距離約 15 公分），點畫面或下方「拍照掃碼」即可辨識。",
+                "背面カメラ：バーコードを赤線に合わせ（約15cm）、画面または「撮影して読取」をタップしてください。",
             ),
             processing_text=bi(lang, "辨識條碼中...", "バーコード読取中..."),
+            flip_label=bi(lang, "切換鏡頭", "カメラ切替"),
             key=f"tab2_rear_cam_{selected_order}",
         )
         if cam_result is not None:
