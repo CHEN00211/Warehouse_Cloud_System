@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import inspect
 import io
 from typing import Any, Optional, Tuple
 
@@ -55,9 +56,11 @@ def rear_camera_input(
     processing_text: str = "辨識中...",
     flip_label: str = "切換鏡頭",
     key: Optional[str] = None,
+    width: int = 320,
+    height: int = 220,
 ) -> Optional[Tuple[io.BytesIO, str]]:
     """
-    渲染預設開啟後鏡頭的即時相機輸入。
+    渲染預設開啟後鏡頭的精簡即時相機輸入。
     成功取得影像時回傳 `(BytesIO, md5_capture_id)`；尚未拍照回傳 `None`。
     """
     _ = (processing_text, flip_label)
@@ -65,7 +68,20 @@ def rear_camera_input(
         st.caption(hint)
 
     if _pkg_back_camera_input is not None:
-        raw_result = _pkg_back_camera_input(key=key)
+        kwargs: dict[str, Any] = {}
+        try:
+            sig = inspect.signature(_pkg_back_camera_input)
+            params = sig.parameters
+            if "key" in params:
+                kwargs["key"] = key
+            if "width" in params:
+                kwargs["width"] = width
+            if "height" in params:
+                kwargs["height"] = height
+        except Exception:
+            if key is not None:
+                kwargs["key"] = key
+        raw_result = _pkg_back_camera_input(**kwargs)
     else:
         st.info("尚未安裝 streamlit-back-camera-input，暫時使用內建相機。")
         raw_result = st.camera_input(label, key=f"{key}_fallback" if key else None)
