@@ -12,11 +12,11 @@
     }
     body {
       background: transparent;
-      padding: 4px 0 8px 0;
+      padding: 2px 0 6px 0;
     }
     .container {
       width: 100%;
-      max-width: 680px;
+      max-width: 640px;
       display: flex;
       flex-direction: column;
       gap: 8px;
@@ -32,15 +32,14 @@
       background: #111111;
       border-radius: 10px;
       overflow: hidden;
-      min-height: 240px;
+      height: 250px;
       display: flex;
       align-items: center;
       justify-content: center;
     }
     video {
       width: 100%;
-      height: auto;
-      max-height: 420px;
+      height: 100%;
       object-fit: cover;
       display: block;
     }
@@ -58,9 +57,9 @@
       position: absolute;
       left: 8%;
       right: 8%;
-      top: 28%;
-      bottom: 28%;
-      border: 2px solid rgba(255, 255, 255, 0.65);
+      top: 22%;
+      bottom: 22%;
+      border: 2px solid rgba(255, 255, 255, 0.7);
       border-radius: 8px;
       pointer-events: none;
     }
@@ -70,7 +69,7 @@
       background: #ffffff;
       opacity: 0;
       pointer-events: none;
-      transition: opacity 0.18s ease;
+      transition: opacity 0.16s ease;
     }
     .flash.active {
       opacity: 0.7;
@@ -130,6 +129,11 @@
       color: #ffffff;
       padding: 10px 18px;
     }
+    .capture-info {
+      font-size: 12px;
+      color: var(--hint-color, #666666);
+      min-height: 18px;
+    }
   </style>
 </head>
 <body>
@@ -148,9 +152,11 @@
     </div>
 
     <div class="controls">
-      <button id="captureBtn" class="btn-primary" type="button" disabled>拍照辨識</button>
+      <button id="captureBtn" class="btn-primary" type="button" disabled>拍照掃碼</button>
       <button id="flipBtn" class="btn-secondary" type="button" disabled>切換鏡頭</button>
     </div>
+
+    <div id="captureInfo" class="capture-info"></div>
   </div>
 
   <script>
@@ -163,16 +169,17 @@
       const captureBtn = document.getElementById("captureBtn");
       const flipBtn = document.getElementById("flipBtn");
       const hintText = document.getElementById("hintText");
+      const captureInfo = document.getElementById("captureInfo");
 
       video.playsInline = true;
       video.muted = true;
       video.autoplay = true;
 
       let currentStream = null;
-      let currentFacing = "environment"; // 預設強制後鏡頭
+      let currentFacing = "environment";
       let cameraStarted = false;
       let isCapturing = false;
-      let labelCapture = "拍照辨識";
+      let labelCapture = "拍照掃碼";
       let labelProcessing = "辨識中...";
 
       function sendMessage(type, data) {
@@ -183,8 +190,8 @@
       }
 
       function updateHeight() {
-        const h = Math.max(document.documentElement.scrollHeight, document.body.scrollHeight, 320);
-        sendMessage("streamlit:setFrameHeight", { height: h + 6 });
+        const h = Math.max(document.documentElement.scrollHeight, document.body.scrollHeight, 330);
+        sendMessage("streamlit:setFrameHeight", { height: h + 8 });
       }
 
       function stopStream() {
@@ -275,35 +282,58 @@
       }
 
       function takePhoto() {
-        if (!currentStream || !video.videoWidth || !video.videoHeight || isCapturing) return;
+        if (!currentStream || isCapturing) return;
+        const vw = video.videoWidth || 0;
+        const vh = video.videoHeight || 0;
+        if (!vw || !vh) {
+          captureInfo.textContent = "鏡頭畫面尚未就緒，請稍候 1 秒再按一次。";
+          updateHeight();
+          return;
+        }
 
         isCapturing = true;
         captureBtn.disabled = true;
         captureBtn.textContent = labelProcessing;
 
         flash.classList.add("active");
-        setTimeout(function () { flash.classList.remove("active"); }, 160);
+        setTimeout(function () { flash.classList.remove("active"); }, 150);
 
         try {
-          const canvas = document.createElement("canvas");
-          canvas.width = video.videoWidth;
-          canvas.height = video.videoHeight;
-          const ctx = canvas.getContext("2d");
-          ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+          const maxWidth = 1024;
+          let targetW = vw;
+          let targetH = vh;
+          if (vw > maxWidth) {
+            const scale = maxWidth / vw;
+            targetW = maxWidth;
+            targetH = Math.max(1, Math.round(vh * scale));
+          }
 
-          const dataUrl = canvas.toDataURL("image/jpeg", 0.92);
+          const canvas = document.createElement("canvas");
+          canvas.width = targetW;
+          canvas.height = targetH;
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(video, 0, 0, targetW, targetH);
+
+          const dataUrl = canvas.toDataURL("image/jpeg", 0.85);
+          const kb = Math.round((dataUrl.length * 3) / 4 / 1024);
           const captureId = Date.now().toString() + "_" + Math.random().toString(36).slice(2, 8);
+
+          captureInfo.textContent = "已拍攝 (" + targetW + "x" + targetH + ", " + kb + " KB)，正在傳送辨識...";
+          updateHeight();
 
           sendMessage("streamlit:setComponentValue", {
             value: { data_url: dataUrl, capture_id: captureId },
             dataType: "json",
           });
+        } catch (err) {
+          captureInfo.textContent = "拍照失敗：" + (err && err.message ? err.message : String(err));
+          updateHeight();
         } finally {
           setTimeout(function () {
             isCapturing = false;
             captureBtn.textContent = labelCapture;
             captureBtn.disabled = !currentStream;
-          }, 500);
+          }, 600);
         }
       }
 
