@@ -23,18 +23,20 @@ def _inject_mobile_friendly_css() -> None:
     st.markdown(
         """
         <style>
-        /* 縮小主畫面頂部與左右留白，手機一打開即見核心操作區 */
+        /* 留出 Streamlit 頂部固定列高度避免標題被截斷 */
         .block-container {
-            padding-top: 1.2rem !important;
+            padding-top: 3.6rem !important;
             padding-bottom: 2.5rem !important;
             padding-left: 1rem !important;
             padding-right: 1rem !important;
         }
-        /* 精簡主標題字距 */
+        /* 精簡主標題字距並確保不被上緣裁切 */
         h1 {
             font-size: 1.55rem !important;
-            margin-bottom: 0.4rem !important;
-            padding-top: 0 !important;
+            line-height: 1.4 !important;
+            margin-top: 0 !important;
+            margin-bottom: 0.5rem !important;
+            padding-top: 0.15rem !important;
         }
         h2, h3 {
             margin-top: 0.4rem !important;
@@ -171,6 +173,7 @@ def get_manifest_orders(force_refresh: bool = False, show_spinner: bool = True) 
     - 避免單次頁面刷新重複打多次 Google Sheets API。
     - 遇到 429 或短暫斷線時自動退回上一次快取，不讓頁面崩潰。
     """
+    lang = st.session_state.get("lang", "zh")
     need_refresh = (
         force_refresh
         or "manifest_orders_cache" not in st.session_state
@@ -179,7 +182,7 @@ def get_manifest_orders(force_refresh: bool = False, show_spinner: bool = True) 
     if need_refresh:
         try:
             if show_spinner:
-                with st.spinner("正在從 Google Sheets 同步雲端數據..."):
+                with st.spinner(bi(lang, "正在從 Google Sheets 同步雲端數據...", "クラウドデータを同期中...")):
                     st.session_state["manifest_orders_cache"] = repo.load_manifest_orders()
             else:
                 st.session_state["manifest_orders_cache"] = repo.load_manifest_orders()
@@ -189,10 +192,20 @@ def get_manifest_orders(force_refresh: bool = False, show_spinner: bool = True) 
             if "manifest_orders_cache" not in st.session_state:
                 st.session_state["manifest_orders_cache"] = {}
                 if show_spinner:
-                    st.error(f"雲端同步失敗，請稍後重試：{err}")
+                    st.error(
+                        bi(
+                            lang,
+                            f"雲端同步失敗，請稍後重試：{err}",
+                            f"クラウド同期に失敗しました。しばらくしてから再試行してください：{err}",
+                        )
+                    )
             elif show_spinner:
                 st.warning(
-                    "偵測到 Google 雲端流量繁忙，已暫時維持目前快取資料，可稍後再按刷新按鈕。"
+                    bi(
+                        lang,
+                        "偵測到 Google 雲端流量繁忙，已暫時維持目前快取資料，可稍後再按刷新按鈕。",
+                        "Google 側のアクセスが混雑しているため、一時的にキャッシュを表示しています。少し時間を置いて更新してください。",
+                    )
                 )
 
     return st.session_state["manifest_orders_cache"]
@@ -208,7 +221,7 @@ def main() -> None:
 
     with st.sidebar:
         lang_choice = st.selectbox(
-            "Language / 語言切換",
+            "言語 / 語言切換",
             ["繁體中文", "日本語"],
             index=0 if st.session_state["lang"] == "zh" else 1,
             key="sidebar_lang_select",
@@ -255,4 +268,3 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
-
