@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import base64
 import hashlib
+import importlib
 import inspect
 import io
 from typing import Any, Optional, Tuple
@@ -11,8 +12,8 @@ from typing import Any, Optional, Tuple
 import streamlit as st
 
 try:
-    from streamlit_back_camera_input import back_camera_input as _pkg_back_camera_input
-except ImportError:
+    _pkg_back_camera_input = importlib.import_module("streamlit_back_camera_input").back_camera_input
+except Exception:
     _pkg_back_camera_input = None
 
 
@@ -99,4 +100,3 @@ def rear_camera_input(
     buf = io.BytesIO(img_bytes)
     buf.seek(0)
     return buf, capture_id
-
