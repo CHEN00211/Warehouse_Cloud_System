@@ -593,14 +593,22 @@ html, body {
   padding-bottom: calc(12px + env(safe-area-inset-bottom));
 }
 
-/* 相機掃碼視窗 */
+/* 相機掃碼視窗（精簡橫向條碼框，不佔滿手機畫面） */
 #scannerReader {
   width: 100%;
-  min-height: 220px;
+  max-width: 320px;
+  height: 210px;
+  margin: 0 auto 10px auto;
   background: #0f172a;
   border-radius: 10px;
   overflow: hidden;
-  margin-bottom: 10px;
+  position: relative;
+}
+
+#scannerReader video {
+  width: 100% !important;
+  height: 210px !important;
+  object-fit: cover !important;
 }
 
 /* Toast 通知 */
