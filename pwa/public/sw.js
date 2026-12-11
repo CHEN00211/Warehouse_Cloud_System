@@ -1,4 +1,4 @@
-var CACHE_NAME = "warehouse-pwa-v1";
+var CACHE_NAME = "warehouse-pwa-v2";
 var STATIC_ASSETS = [
   "/",
   "/index.html",
