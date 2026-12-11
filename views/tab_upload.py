@@ -51,8 +51,8 @@ def render_tab_upload(
     # 以分頁切換「到貨上傳」與「盤點上傳」，縮短手機畫面捲動距離
     sub_tab_manifest, sub_tab_inventory = st.tabs(
         [
-            bi(lang, "上傳到貨明細", "入庫予定データの取り込み"),
-            bi(lang, "上傳盤點明細", "棚卸データのインポート"),
+            bi(lang, "上傳到貨明細", "入荷予定データの登録"),
+            bi(lang, "上傳盤點明細", "棚卸データの登録"),
         ]
     )
 
@@ -86,7 +86,7 @@ def render_tab_upload(
                 bi(
                     lang,
                     "上傳到貨明細 CSV（欄位：jan_code, name_ja, expected_count, expected_cases, pcs_per_case）",
-                    "入庫予定CSVをアップロード（jan_code, name_ja, expected_count, expected_cases, pcs_per_case）",
+                    "入荷予定CSVファイル（列：jan_code, name_ja, expected_count, expected_cases, pcs_per_case）",
                 ),
                 type=["csv"],
                 key=f"csv_uploader_slot_{st.session_state.t1_form_key}",
@@ -136,7 +136,7 @@ def render_tab_upload(
                         if not items_list:
                             st.error(bi(lang, "錯誤：CSV 中沒有有效的商品資料", "エラー：CSVに有効な商品データがありません"))
                         else:
-                            with st.spinner(bi(lang, "正在上傳至 Google Sheets...", "Google Sheets にアップロード中...")):
+                            with st.spinner(bi(lang, "正在上傳至 Google Sheets...", "クラウドへ登録中...")):
                                 auto_order_no = repo.create_manifest_order(
                                     operator=operator_name.strip(),
                                     vendor=vendor_name.strip(),
@@ -162,12 +162,12 @@ def render_tab_upload(
             col_inv_up1, col_inv_up2 = st.columns(2)
             with col_inv_up1:
                 inv_sheet_id = st.text_input(
-                    bi(lang, "盤點單號 (必填)", "棚卸番号 (必須)"),
+                    bi(lang, "盤點單號 (必填)", "棚卸番号（必須）"),
                     key=f"inv_sheet_id_input_t1_move_{st.session_state.t4_form_key}",
                 ).strip()
             with col_inv_up2:
                 inv_operator = st.text_input(
-                    bi(lang, "盤點人員 (必填)", "担当者 (必須)"),
+                    bi(lang, "盤點人員 (必填)", "担当者（必須）"),
                     key=f"inv_operator_input_t1_move_{st.session_state.t4_form_key}",
                 ).strip()
 
@@ -175,7 +175,7 @@ def render_tab_upload(
                 bi(
                     lang,
                     "上傳盤點明細 CSV（欄位：jan_code, name_ja, location, expiry, stock）",
-                    "棚卸明細CSVをアップロード（jan_code, name_ja, location, expiry, stock）",
+                    "棚卸明細CSVファイル（列：jan_code, name_ja, location, expiry, stock）",
                 ),
                 type=["csv"],
                 key=f"uploaded_inv_file_uploader_t1_move_{st.session_state.t4_form_key}",
@@ -194,7 +194,7 @@ def render_tab_upload(
                     bi(
                         lang,
                         "錯誤：請填寫盤點單號、人員並上傳 CSV 檔案",
-                        "エラー：棚卸番号、担当者、CSVファイルを入力・添付してください",
+                        "エラー：棚卸番号・担当者を入力し、CSVファイルを添付してください。",
                     )
                 )
             else:
@@ -206,7 +206,7 @@ def render_tab_upload(
                             bi(
                                 lang,
                                 "CSV欄位錯誤，必須包含: jan_code, name_ja, location, expiry, stock",
-                                "CSVヘッダー不正: jan_code, name_ja, location, expiry, stock",
+                                "エラー：CSVヘッダーに jan_code, name_ja, location, expiry, stock が必要です。",
                             )
                         )
                     else:
@@ -236,7 +236,7 @@ def render_tab_upload(
                             st.session_state["t1_inv_success_msg"] = bi(
                                 lang,
                                 f"成功導入盤點明細：{inv_sheet_id}",
-                                f"棚卸明細 {inv_sheet_id} が登録されました",
+                                f"棚卸明細 {inv_sheet_id} を登録しました。",
                             )
                             st.rerun()
                 except Exception as err:
@@ -298,7 +298,7 @@ def render_tab_upload(
                     "項番": display_idx,
                     "伝票番号": o_no,
                     "仕入先": info.get("vendor", "-"),
-                    "納品予定日": info.get("expected_delivery", "-"),
+                    "入荷予定日": info.get("expected_delivery", "-"),
                     "担当者": info.get("operator", "-"),
                     "検収進捗": f"{verified_items} / {total_items}",
                     "ステータス": grid_status,
@@ -309,7 +309,7 @@ def render_tab_upload(
     if history_data:
         st.dataframe(pd.DataFrame(history_data), use_container_width=True, hide_index=True)
 
-        with st.expander(bi(lang, "刪除未入庫單據", "未納品伝票を削除"), expanded=bool(st.session_state.t1_confirm_delete_order)):
+        with st.expander(bi(lang, "刪除未入庫單據", "未検収伝票を削除"), expanded=bool(st.session_state.t1_confirm_delete_order)):
             col_del1, col_del2 = st.columns([3, 1])
             with col_del1:
                 target_to_delete = st.selectbox(
@@ -328,7 +328,7 @@ def render_tab_upload(
                     bi(
                         lang,
                         f"確定要刪除入庫單 {pending_del} 嗎？刪除後此單將從未入庫清單中隱藏。",
-                        f"入庫伝票 {pending_del} を削除しますか？",
+                        f"入荷伝票 {pending_del} を削除してもよろしいですか？",
                     )
                 )
                 c_yes, c_no = st.columns(2)
@@ -342,7 +342,7 @@ def render_tab_upload(
                         st.session_state["t1_success_msg"] = bi(
                             lang,
                             f"單據 {pending_del} 已成功刪除！",
-                            f"伝票 {pending_del} が正常に削除されました！",
+                            f"伝票 {pending_del} を削除しました。",
                         )
                         st.rerun()
                     except Exception as err:
@@ -352,4 +352,3 @@ def render_tab_upload(
                     st.rerun()
     else:
         st.info(t["no_manifest_msg"])
-
