@@ -252,7 +252,7 @@ def render_tab_receiving(
         )
 
     use_camera = st.toggle(
-        bi(lang, "使用手機後鏡頭掃條碼", "スマホ背面カメラでバーコード読取"),
+        bi(lang, "使用手機後鏡頭掃條碼", "カメラでバーコード読取"),
         key="tab2_use_camera",
     )
     if use_camera:
@@ -647,4 +647,3 @@ def render_tab_receiving(
         ):
             st.session_state.pda_confirm_archive_order = ""
             st.rerun()
-
