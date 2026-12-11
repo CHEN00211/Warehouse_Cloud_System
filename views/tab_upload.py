@@ -51,8 +51,8 @@ def render_tab_upload(
     # 以分頁切換「到貨上傳」與「盤點上傳」，縮短手機畫面捲動距離
     sub_tab_manifest, sub_tab_inventory = st.tabs(
         [
-            bi(lang, "上傳到貨明細", "入荷予定データの登録"),
-            bi(lang, "上傳盤點明細", "棚卸データの登録"),
+            bi(lang, "上傳到貨明細", "入荷明細登録"),
+            bi(lang, "上傳盤點明細", "棚卸明細登録"),
         ]
     )
 
@@ -86,7 +86,7 @@ def render_tab_upload(
                 bi(
                     lang,
                     "上傳到貨明細 CSV（欄位：jan_code, name_ja, expected_count, expected_cases, pcs_per_case）",
-                    "入荷予定CSVファイル（列：jan_code, name_ja, expected_count, expected_cases, pcs_per_case）",
+                    "入荷予定CSV登録（列：jan_code, name_ja, expected_count, expected_cases, pcs_per_case）",
                 ),
                 type=["csv"],
                 key=f"csv_uploader_slot_{st.session_state.t1_form_key}",
@@ -162,7 +162,7 @@ def render_tab_upload(
             col_inv_up1, col_inv_up2 = st.columns(2)
             with col_inv_up1:
                 inv_sheet_id = st.text_input(
-                    bi(lang, "盤點單號 (必填)", "棚卸番号（必須）"),
+                    bi(lang, "盤點單號 (必填)", "明細番号（必須）"),
                     key=f"inv_sheet_id_input_t1_move_{st.session_state.t4_form_key}",
                 ).strip()
             with col_inv_up2:
@@ -175,14 +175,14 @@ def render_tab_upload(
                 bi(
                     lang,
                     "上傳盤點明細 CSV（欄位：jan_code, name_ja, location, expiry, stock）",
-                    "棚卸明細CSVファイル（列：jan_code, name_ja, location, expiry, stock）",
+                    "棚卸明細CSV登録（列：jan_code, name_ja, location, expiry, stock）",
                 ),
                 type=["csv"],
                 key=f"uploaded_inv_file_uploader_t1_move_{st.session_state.t4_form_key}",
             )
 
             submit_inv_btn = st.button(
-                bi(lang, "確認導入盤點明細", "棚卸明細を登録"),
+                bi(lang, "確認導入盤點明細", "登録"),
                 type="primary",
                 use_container_width=True,
                 key="submit_new_inv_sheet_btn_t1_move",
@@ -194,7 +194,7 @@ def render_tab_upload(
                     bi(
                         lang,
                         "錯誤：請填寫盤點單號、人員並上傳 CSV 檔案",
-                        "エラー：棚卸番号・担当者を入力し、CSVファイルを添付してください。",
+                        "エラー：明細番号・担当者を入力し、CSVファイルを添付してください。",
                     )
                 )
             else:
@@ -309,7 +309,7 @@ def render_tab_upload(
     if history_data:
         st.dataframe(pd.DataFrame(history_data), use_container_width=True, hide_index=True)
 
-        with st.expander(bi(lang, "刪除未入庫單據", "未検収伝票を削除"), expanded=bool(st.session_state.t1_confirm_delete_order)):
+        with st.expander(bi(lang, "刪除未入庫單據", "伝票削除"), expanded=bool(st.session_state.t1_confirm_delete_order)):
             col_del1, col_del2 = st.columns([3, 1])
             with col_del1:
                 target_to_delete = st.selectbox(
