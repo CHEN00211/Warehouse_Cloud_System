@@ -46,7 +46,7 @@ I18N: Dict[str, Dict[str, str]] = {
     "ja": {
         "title": "入荷検収システム",
         "nav_label": "メニュー",
-        "nav_upload": "データ登録",
+        "nav_upload": "明細登録",
         "nav_receiving": "PDA検収",
         "nav_inventory": "実棚卸",
         "reboot_btn": "クラウド再同期",
@@ -66,15 +66,15 @@ I18N: Dict[str, Dict[str, str]] = {
         "op_name_label": "担当者（必須）",
         "vendor_name_label": "仕入先（必須）",
         "eta_date_label": "入荷予定日（例：2026/1/1・必須）",
-        "btn_upload_label": "登録する",
+        "btn_upload_label": "登録",
         "warning_missing": "エラー：担当者・仕入先・入荷予定日を入力し、CSVファイルを添付してください。",
         "warning_past_date": "エラー：入荷予定日には本日以降の日付を入力してください。",
         "warning_date_invalid": "エラー：入力された入荷予定日が正しくありません。",
         "err_csv_header": "エラー：CSVヘッダーに jan_code, name_ja, expected_count, expected_cases, pcs_per_case が必要です。",
-        "history_title": "未検収伝票一覧",
+        "history_title": "未検収一覧",
         "del_select_label": "削除する伝票番号を選択",
         "del_btn_label": "削除を実行",
-        "no_manifest_msg": "未検収の入荷予定データがありません。「データ登録」から登録してください。",
+        "no_manifest_msg": "未検収の入荷予定データがありません。「明細登録」から登録してください。",
         "success_msg_prefix": "登録完了",
         "lot_no_label": "ロット番号",
         "status_done": "検収完了",
@@ -92,3 +92,4 @@ def get_texts(lang: str) -> Dict[str, str]:
 def bi(lang: str, zh: str, ja: str) -> str:
     """簡潔的雙語文字選擇函式。"""
     return zh if lang == "zh" else ja
+
