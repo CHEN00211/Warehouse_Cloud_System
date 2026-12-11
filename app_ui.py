@@ -231,7 +231,8 @@ def main() -> None:
         t = get_texts(lang)
 
         st.markdown("---")
-        if st.button(f"Reboot / {t['reboot_btn']}", key="btn_global_reboot", use_container_width=True):
+        reboot_label = f"Reboot / {t['reboot_btn']}" if lang == "zh" else "Reboot"
+        if st.button(reboot_label, key="btn_global_reboot", use_container_width=True):
             st.cache_data.clear()
             st.cache_resource.clear()
             st.session_state.clear()
@@ -268,3 +269,4 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+
