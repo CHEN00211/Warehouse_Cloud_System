@@ -83,7 +83,12 @@ def rear_camera_input(
                 kwargs["key"] = key
         raw_result = _pkg_back_camera_input(**kwargs)
     else:
-        st.info("尚未安裝 streamlit-back-camera-input，暫時使用內建相機。")
+        lang = st.session_state.get("lang", "zh")
+        st.info(
+            "尚未安裝 streamlit-back-camera-input，暫時使用內建相機。"
+            if lang == "zh"
+            else "背面カメラ拡張が未導入のため、標準カメラを使用します。"
+        )
         raw_result = st.camera_input(label, key=f"{key}_fallback" if key else None)
 
     img_bytes = _normalize_image_bytes(raw_result)
@@ -94,3 +99,4 @@ def rear_camera_input(
     buf = io.BytesIO(img_bytes)
     buf.seek(0)
     return buf, capture_id
+
