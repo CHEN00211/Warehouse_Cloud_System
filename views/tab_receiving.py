@@ -152,7 +152,7 @@ def render_tab_receiving(
         f"""
         <div class="wh-summary-bar">
             <span class="wh-summary-item"><strong>{bi(lang, "供應商", "仕入先")}：</strong>{vendor_txt}</span>
-            <span class="wh-summary-item"><strong>{bi(lang, "預計入庫", "納品予定日")}：</strong>{eta_txt}</span>
+            <span class="wh-summary-item"><strong>{bi(lang, "預計入庫", "入荷予定日")}：</strong>{eta_txt}</span>
             <span class="wh-summary-item"><strong>{bi(lang, "操作人員", "担当者")}：</strong>{op_txt}</span>
         </div>
         """,
@@ -290,7 +290,7 @@ def render_tab_receiving(
             st.session_state["pda_cam_warning"] = ""
 
     if st.session_state.get("pda_current_verified_jan") == "ERROR_NOT_FOUND":
-        st.error(st.session_state.pda_error_msg.replace("！", ""))
+        st.error(st.session_state.pda_error_msg)
         st.session_state.pda_current_verified_jan = ""
 
     # ==========================================================
@@ -319,7 +319,7 @@ def render_tab_receiving(
                     st.rerun()
 
             if st.session_state.pda_show_dup_warning:
-                st.warning(t["dup_warning"].replace("？", "").replace("！", ""))
+                st.warning(t["dup_warning"])
 
             row_count_key = f"dlg_rows_{selected_order}_{current_jan}"
             if row_count_key not in st.session_state:
@@ -335,7 +335,7 @@ def render_tab_receiving(
             for idx in range(st.session_state[row_count_key]):
                 with st.container(border=True):
                     if st.session_state[row_count_key] > 1:
-                        st.caption(bi(lang, f"批號組合 {idx + 1}", f"ロット組み合わせ {idx + 1}"))
+                        st.caption(bi(lang, f"批號組合 {idx + 1}", f"ロット・期限 {idx + 1}"))
 
                     box_widget_key = f"dlg_box_widget_{selected_order}_{current_jan}_{idx}"
                     per_widget_key = f"dlg_per_widget_{selected_order}_{current_jan}_{idx}"
@@ -441,7 +441,7 @@ def render_tab_receiving(
                         error_message_to_show = bi(
                             lang,
                             f"第 {row_idx + 1} 組錯誤：批次與有效期限不能同時空白",
-                            f"第 {row_idx + 1} 組エラー：ロット番号と賞味期限を同時に空白にすることはできません",
+                            f"{row_idx + 1}行目のエラー：ロット番号と有効期限を両方空白にすることはできません。",
                         )
                         break
 
@@ -520,13 +520,13 @@ def render_tab_receiving(
         )
     else:
         jan_col, name_col, req_col, act_col, short_col, lot_col, exp_col, status_col = (
-            "JAN Code",
+            "JANコード",
             "商品名",
             "予定数",
-            "納品数",
+            "検収数",
             "差異",
             "ロット番号",
-            "賞味期限",
+            "有効期限",
             "ステータス",
         )
 
@@ -606,7 +606,7 @@ def render_tab_receiving(
                 bi(
                     lang,
                     f"防呆警示：本單尚有 {unverified_main_count} 筆品項未完成驗貨，確定仍要結案並移至 Archive 嗎？",
-                    f"確認：未検収の商品が {unverified_main_count} 件残っています。このまま検収完了にして Archive へ移動しますか？",
+                    f"確認：未検収の商品が {unverified_main_count} 件残っています。このまま検収を完了して履歴（Archive）へ移動しますか？",
                 )
             )
         else:
@@ -614,7 +614,7 @@ def render_tab_receiving(
                 bi(
                     lang,
                     f"本單共 {total_main_count} 筆品項已全數點收，確定結案並移至 Archive 嗎？",
-                    f"全 {total_main_count} 件の検収が完了しています。Archive へ移動しますか？",
+                    f"全 {total_main_count} 件の検収が完了しています。履歴（Archive）へ移動しますか？",
                 )
             )
 
@@ -635,7 +635,7 @@ def render_tab_receiving(
                 st.session_state["pda_success_msg"] = bi(
                     lang,
                     f"單據 {selected_order} 已移至雲端【Archive】歷史存檔分頁，並已於【Manifest】標記結案！",
-                    f"伝票 {selected_order} を【Archive】へ移動し、検収完了として記録しました！",
+                    f"伝票 {selected_order} を履歴（Archive）へ移動し、検収完了として記録しました。",
                 )
                 st.rerun()
             except Exception as err:
@@ -647,3 +647,4 @@ def render_tab_receiving(
         ):
             st.session_state.pda_confirm_archive_order = ""
             st.rerun()
+
