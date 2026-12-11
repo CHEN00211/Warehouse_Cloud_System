@@ -39,7 +39,7 @@ def render_tab_inventory(lang: str) -> None:
             bi(
                 lang,
                 "目前系統中尚無任何盤點明細，請由「上傳明細」分頁導入您的第一張 CSV 盤點明細",
-                "棚卸伝票がありません。「データ登録」タブからインポートしてください。",
+                "棚卸明細がありません。「明細登録」タブから登録してください。",
             )
         )
         return
@@ -100,7 +100,7 @@ def render_tab_inventory(lang: str) -> None:
     st.markdown(
         f"""
         <div class="wh-summary-bar">
-            <span class="wh-summary-item"><strong>{bi(lang, "盤點單號", "棚卸番号")}：</strong>{html.escape(str(selected_sheet))}</span>
+            <span class="wh-summary-item"><strong>{bi(lang, "盤點單號", "明細番号")}：</strong>{html.escape(str(selected_sheet))}</span>
             <span class="wh-summary-item"><strong>{bi(lang, "建立時間", "登録日時")}：</strong>{html.escape(str(sheet_info.get("upload_date") or "-"))}</span>
             <span class="wh-summary-item"><strong>{bi(lang, "盤點人員", "担当者")}：</strong>{html.escape(str(sheet_info.get("operator") or "-"))}</span>
         </div>
@@ -189,7 +189,7 @@ def render_tab_inventory(lang: str) -> None:
         st.session_state[cam_jan_key] = ""
 
     use_camera_t4 = st.toggle(
-        bi(lang, "使用手機後鏡頭掃條碼", "スマホ背面カメラでバーコード読取"),
+        bi(lang, "使用手機後鏡頭掃條碼", "カメラでバーコード読取"),
         key="t4_use_camera",
     )
     if use_camera_t4:
