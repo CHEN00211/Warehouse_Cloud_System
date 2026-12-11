@@ -519,8 +519,8 @@
 
         var config = {
           fps: 10,
-          qrbox: { width: 250, height: 110 },
-          aspectRatio: 1.5
+          qrbox: { width: 220, height: 90 },
+          aspectRatio: 1.6
         };
 
         var stEl = document.getElementById("scannerStatus");
@@ -633,7 +633,7 @@
         expected_count: exp,
         total_actual: totAct,
         diff: diff,
-        pcs_per_case: toInt(main.pcs_per_case, 0) > 0 ? toInt(main.pcs_per_case, 0) : 1,
+        pcs_per_case: toInt(main.pcs_per_case, 0),
         expected_cases: toInt(main.expected_cases, 0),
         is_verified: isVer,
         statusType: statusType,
@@ -1091,8 +1091,20 @@
   }
 
   function openReceivingItemModal(orderNo, item) {
-    var pcs = item.pcs_per_case > 0 ? item.pcs_per_case : 1;
-    var defaultCases = Math.floor(item.expected_count / pcs);
+    var rawPcs = toInt(item.pcs_per_case, 0);
+    var rawExpCases = toInt(item.expected_cases, 0);
+    var pcs = rawPcs;
+    var defaultCases = 0;
+
+    if (rawPcs > 0) {
+      defaultCases = rawExpCases > 0 ? rawExpCases : Math.floor(item.expected_count / rawPcs);
+    } else if (rawExpCases > 0) {
+      defaultCases = rawExpCases;
+      if (item.expected_count > 0 && item.expected_count % rawExpCases === 0) {
+        pcs = Math.floor(item.expected_count / rawExpCases);
+      }
+    }
+
     var lotRows = [];
 
     if (item.is_verified && item.lots.length > 0) {
@@ -1175,9 +1187,11 @@
           if (field === "cases") {
             var cVal = Math.max(0, toInt(this.value, 0));
             lotRows[rowIdx].cases = cVal;
-            lotRows[rowIdx].actual = cVal * pcs;
-            var actEl = modalBody.querySelector('[data-field="actual"][data-idx="' + rowIdx + '"]');
-            if (actEl) actEl.value = lotRows[rowIdx].actual;
+            if (pcs > 0) {
+              lotRows[rowIdx].actual = cVal * pcs;
+              var actEl = modalBody.querySelector('[data-field="actual"][data-idx="' + rowIdx + '"]');
+              if (actEl) actEl.value = lotRows[rowIdx].actual;
+            }
           } else if (field === "actual") {
             lotRows[rowIdx].actual = Math.max(0, toInt(this.value, 0));
           } else {
@@ -1208,11 +1222,13 @@
           var delta = parseInt(this.getAttribute("data-step-cases"), 10);
           var nextC = Math.max(0, toInt(lotRows[rowIdx].cases, 0) + delta);
           lotRows[rowIdx].cases = nextC;
-          lotRows[rowIdx].actual = nextC * pcs;
           var cEl = modalBody.querySelector('[data-field="cases"][data-idx="' + rowIdx + '"]');
-          var aEl = modalBody.querySelector('[data-field="actual"][data-idx="' + rowIdx + '"]');
           if (cEl) cEl.value = nextC;
-          if (aEl) aEl.value = lotRows[rowIdx].actual;
+          if (pcs > 0) {
+            lotRows[rowIdx].actual = nextC * pcs;
+            var aEl = modalBody.querySelector('[data-field="actual"][data-idx="' + rowIdx + '"]');
+            if (aEl) aEl.value = lotRows[rowIdx].actual;
+          }
         };
       }
 
