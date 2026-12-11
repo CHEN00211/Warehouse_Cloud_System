@@ -16,12 +16,12 @@ from i18n import bi
 from utils import decode_barcode_from_image, itf_to_jan13, normalize_jan, to_int
 
 
-def _get_tab4_data(force_refresh: bool = False) -> Dict[str, Any]:
+def _get_tab4_data(lang: str, force_refresh: bool = False) -> Dict[str, Any]:
     if force_refresh or "t4_cached_data" not in st.session_state:
         try:
             st.session_state["t4_cached_data"] = repo.load_tab4_sheets()
         except Exception as err:
-            st.error(f"雲端讀取失敗: {err}")
+            st.error(bi(lang, f"雲端讀取失敗: {err}", f"クラウド読込エラー：{err}"))
             if "t4_cached_data" not in st.session_state:
                 st.session_state["t4_cached_data"] = {"inventory_sheets": {}}
     return st.session_state["t4_cached_data"]
@@ -32,7 +32,7 @@ def render_tab_inventory(lang: str) -> None:
         st.success(st.session_state["t4_success_msg"])
         st.session_state["t4_success_msg"] = ""
 
-    t4_data = _get_tab4_data(False)
+    t4_data = _get_tab4_data(lang, False)
     sheet_options = list(t4_data["inventory_sheets"].keys())
     if not sheet_options:
         st.warning(
@@ -49,14 +49,14 @@ def render_tab_inventory(lang: str) -> None:
     col_select, col_refresh, col_delete = st.columns([3.5, 1, 1])
     with col_select:
         selected_sheet = st.selectbox(
-            bi(lang, "選擇盤點表單", "棚卸明細を選択"),
+            bi(lang, "選擇盤點表單", "棚卸伝票を選択"),
             options=sorted_sheets,
             key="active_inventory_sheet_selector_t4",
         )
     with col_refresh:
         st.markdown("<div style='height: 28px;'></div>", unsafe_allow_html=True)
         if st.button(bi(lang, "刷新", "更新"), key="t4_refresh_btn", use_container_width=True):
-            _get_tab4_data(True)
+            _get_tab4_data(lang, True)
             st.rerun()
     with col_delete:
         st.markdown("<div style='height: 28px;'></div>", unsafe_allow_html=True)
@@ -64,11 +64,11 @@ def render_tab_inventory(lang: str) -> None:
             st.session_state["confirm_delete_t4"] = True
 
     if st.session_state.get("confirm_delete_t4"):
-        st.warning(bi(lang, f"確定要刪除盤點單 {selected_sheet} 嗎？", f"{selected_sheet} を削除しますか？"))
+        st.warning(bi(lang, f"確定要刪除盤點單 {selected_sheet} 嗎？", f"棚卸伝票 {selected_sheet} を削除してもよろしいですか？"))
         d_c1, d_c2 = st.columns(2)
-        if d_c1.button(bi(lang, "確認刪除", "はい、削除します"), type="primary", use_container_width=True, key="confirm_del_btn_t4"):
+        if d_c1.button(bi(lang, "確認刪除", "削除を実行"), type="primary", use_container_width=True, key="confirm_del_btn_t4"):
             try:
-                with st.spinner(bi(lang, "正在刪除盤點單...", "棚卸明細を削除中...")):
+                with st.spinner(bi(lang, "正在刪除盤點單...", "棚卸伝票を削除中...")):
                     repo.soft_delete_tab4_sheet(selected_sheet)
                 st.session_state["confirm_delete_t4"] = False
                 st.session_state.pop("active_inventory_sheet_selector_t4", None)
@@ -76,12 +76,12 @@ def render_tab_inventory(lang: str) -> None:
                 st.session_state["t4_success_msg"] = bi(
                     lang,
                     f"盤點單 {selected_sheet} 已刪除！",
-                    f"棚卸明細 {selected_sheet} を削除しました！",
+                    f"棚卸伝票 {selected_sheet} を削除しました。",
                 )
                 st.rerun()
             except Exception as err:
                 st.error(f"{bi(lang, '刪除失敗', '削除失敗')}: {err}")
-        if d_c2.button(bi(lang, "取消", "いいえ"), use_container_width=True, key="cancel_del_btn_t4"):
+        if d_c2.button(bi(lang, "取消", "キャンセル"), use_container_width=True, key="cancel_del_btn_t4"):
             st.session_state["confirm_delete_t4"] = False
             st.rerun()
 
@@ -101,7 +101,7 @@ def render_tab_inventory(lang: str) -> None:
         f"""
         <div class="wh-summary-bar">
             <span class="wh-summary-item"><strong>{bi(lang, "盤點單號", "棚卸番号")}：</strong>{html.escape(str(selected_sheet))}</span>
-            <span class="wh-summary-item"><strong>{bi(lang, "建立時間", "登録時間")}：</strong>{html.escape(str(sheet_info.get("upload_date") or "-"))}</span>
+            <span class="wh-summary-item"><strong>{bi(lang, "建立時間", "登録日時")}：</strong>{html.escape(str(sheet_info.get("upload_date") or "-"))}</span>
             <span class="wh-summary-item"><strong>{bi(lang, "盤點人員", "担当者")}：</strong>{html.escape(str(sheet_info.get("operator") or "-"))}</span>
         </div>
         """,
@@ -236,14 +236,15 @@ def render_tab_inventory(lang: str) -> None:
                 all_matches_indices.append(idx)
 
         if not all_matches_indices:
-            st.error(bi(lang, f"警告：條碼 {scanned_jan} 不在此明細中", f"警告：{scanned_jan} はこのリストにありません"))
+            st.error(bi(lang, f"警告：條碼 {scanned_jan} 不在此明細中", f"警告：{scanned_jan} はこの棚卸伝票に登録されていません。"))
             if st.session_state.get(cam_jan_key):
                 if st.button(bi(lang, "清除條碼", "クリア"), key=f"t4_clear_missing_jan_{selected_sheet}"):
                     st.session_state[cam_jan_key] = ""
                     st.rerun()
         else:
             with st.container(border=True):
-                first_name = html.escape(str(inventory_list[all_matches_indices[0]].get("name_ja", "未知商品")))
+                fallback_unknown = bi(lang, "未知商品", "不明な商品")
+                first_name = html.escape(str(inventory_list[all_matches_indices[0]].get("name_ja") or fallback_unknown))
                 col_item_head, col_item_clear = st.columns([4, 1])
                 with col_item_head:
                     st.markdown(
@@ -264,21 +265,22 @@ def render_tab_inventory(lang: str) -> None:
                         bi(
                             lang,
                             f"此商品共有 {len(all_matches_indices)} 個貨位／效期組合，請分別確認數量：",
-                            f"複数のロケーション／賞味期限（{len(all_matches_indices)} 件）が検出されました：",
+                            f"複数のロケーション／有効期限（{len(all_matches_indices)} 件）が登録されています：",
                         )
                     )
 
+                empty_lbl = bi(lang, "無", "なし")
                 for m_idx in all_matches_indices:
                     target_item = inventory_list[m_idx]
                     has_counted = bool(target_item.get("is_counted", False))
                     with st.container(border=True):
                         if has_counted:
-                            st.warning(bi(lang, "此貨位／效期已完成過盤點，勾選下方核取方塊即可覆蓋修改。", "既に棚卸完了しています。上書きする場合はチェックを入れてください。"))
+                            st.warning(bi(lang, "此貨位／效期已完成過盤點，勾選下方核取方塊即可覆蓋修改。", "すでに棚卸済みです。上書きする場合はチェックを入れてください。"))
                         col_det, col_warn = st.columns([1.1, 1.3])
                         with col_det:
-                            st.markdown(f"**{bi(lang, '貨位', 'ロケーション')}：** `{target_item.get('location') or '無'}`")
-                            st.markdown(f"**{bi(lang, '效期', '使用期限')}：** `{target_item.get('expiry') or '無'}`")
-                            st.markdown(f"**{bi(lang, '原系統庫存', '在庫数')}：** `{to_int(target_item.get('stock', 0), 0)}`")
+                            st.markdown(f"**{bi(lang, '貨位', 'ロケーション')}：** `{target_item.get('location') or empty_lbl}`")
+                            st.markdown(f"**{bi(lang, '效期', '有効期限')}：** `{target_item.get('expiry') or empty_lbl}`")
+                            st.markdown(f"**{bi(lang, '原系統庫存', 'システム在庫')}：** `{to_int(target_item.get('stock', 0), 0)}`")
                         with col_warn:
                             if has_counted:
                                 override_check = st.checkbox(
@@ -338,7 +340,7 @@ def render_tab_inventory(lang: str) -> None:
                         st.session_state["t4_success_msg"] = bi(
                             lang,
                             f"條碼 {scanned_jan} 盤點資料已確認更新！",
-                            f"{scanned_jan} のデータが更新されました！",
+                            f"{scanned_jan} の実棚数を更新しました。",
                         )
                         st.rerun()
                     except Exception as err:
@@ -357,8 +359,8 @@ def render_tab_inventory(lang: str) -> None:
             bi(lang, "貨位", "ロケーション"): item.get("location", ""),
             bi(lang, "條碼 (JAN)", "JANコード"): item.get("jan_code", ""),
             bi(lang, "商品品名", "商品名"): item.get("name_ja", ""),
-            bi(lang, "有效期限", "賞味期限"): item.get("expiry", ""),
-            bi(lang, "原庫存", "実在庫数"): stock_qty,
+            bi(lang, "有效期限", "有効期限"): item.get("expiry", ""),
+            bi(lang, "原庫存", "システム在庫"): stock_qty,
         }
         if item.get("is_counted", False):
             act_qty = to_int(item.get("actual_stock", 0), 0)
@@ -393,17 +395,30 @@ def render_tab_inventory(lang: str) -> None:
         full_report = []
         for item in inventory_list:
             is_cnt = bool(item.get("is_counted", False))
-            full_report.append(
-                {
-                    "JAN Code": item.get("jan_code", ""),
-                    "商品名": item.get("name_ja", ""),
-                    "貨位": item.get("location", ""),
-                    "有效期限": item.get("expiry", ""),
-                    "原系統庫存": to_int(item.get("stock", 0), 0),
-                    "實際盤點數": to_int(item.get("actual_stock", 0), 0) if is_cnt else bi(lang, "未盤點", "未棚卸"),
-                    "狀態": bi(lang, "已盤點", "完了") if is_cnt else bi(lang, "未盤點", "未完了"),
-                }
-            )
+            if lang == "zh":
+                full_report.append(
+                    {
+                        "JAN Code": item.get("jan_code", ""),
+                        "商品名": item.get("name_ja", ""),
+                        "貨位": item.get("location", ""),
+                        "有效期限": item.get("expiry", ""),
+                        "原系統庫存": to_int(item.get("stock", 0), 0),
+                        "實際盤點數": to_int(item.get("actual_stock", 0), 0) if is_cnt else "未盤點",
+                        "狀態": "已盤點" if is_cnt else "未盤點",
+                    }
+                )
+            else:
+                full_report.append(
+                    {
+                        "JANコード": item.get("jan_code", ""),
+                        "商品名": item.get("name_ja", ""),
+                        "ロケーション": item.get("location", ""),
+                        "有効期限": item.get("expiry", ""),
+                        "システム在庫": to_int(item.get("stock", 0), 0),
+                        "実棚数": to_int(item.get("actual_stock", 0), 0) if is_cnt else "未棚卸",
+                        "ステータス": "完了" if is_cnt else "未完了",
+                    }
+                )
         inv_excel_buffer = io.BytesIO()
         with pd.ExcelWriter(inv_excel_buffer, engine="openpyxl") as writer:
             pd.DataFrame(full_report).to_excel(writer, index=False, sheet_name="棚卸実績")
@@ -415,4 +430,3 @@ def render_tab_inventory(lang: str) -> None:
             use_container_width=True,
             key=f"inv_excel_download_t4_{selected_sheet}",
         )
-
